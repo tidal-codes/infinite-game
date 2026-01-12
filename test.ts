@@ -1,18 +1,39 @@
-let count = 0;
-const firstLatter = "kammel";
-const secondLetter = "omma";
+const rootBlocks = [
+    {
+        block: "T",
+        routes: []
+    },
+    {
+        block: "T",
+        routes: [3]
+    },
+    {
+        block: "T",
+        routes: [1]
+    },
+    {
+        block: "T",
+        routes: [4, 2, 5]
+    },
+]
 
-
-const words = getUniqueWords(firstLatter.split(""))
-
-console.log(words)
-
-function getUniqueWords(array: Array<string>) {
-    const wordsMap = new Map();
-    array.forEach(word => {
-        if (!wordsMap.has(word)) {
-            wordsMap.set(word, word);
+function getLastActiveRoute() {
+    let lastActiveRouteIndex = null
+    rootBlocks.forEach((block, index) => {
+        if (block.routes.length) {
+            lastActiveRouteIndex = index
         }
     })
-    return Array.from(wordsMap.values());
+    if (lastActiveRouteIndex) {
+        return rootBlocks[lastActiveRouteIndex].routes.pop()
+    }
+    return null
 }
+
+console.log(getLastActiveRoute());
+console.log("--------------------")
+console.log(getLastActiveRoute());
+console.log("--------------------")
+console.log(getLastActiveRoute());
+console.log("--------------------")
+console.log("ALL BLOCKS", rootBlocks)

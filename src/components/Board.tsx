@@ -3,7 +3,7 @@ import Block from "./Block";
 
 const Board = ({ data, rotateBlock }: { data: BlockType[], rotateBlock: (n: number) => void }) => {
     return (
-        <div className="grid grid-cols-6">
+        <div className="grid grid-cols-6 border">
             {data.map((block, i) => {
                 return <Block key={i}
                     type={block.type}
