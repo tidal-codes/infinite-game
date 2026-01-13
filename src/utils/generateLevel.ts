@@ -372,7 +372,17 @@ class LevelGenerator {
             return true;
         }
     }
+    private isCollisionBlockPlaceable(block: BlockType, collisionBlocks: BlockType[]): boolean {
+        const routes = NEXT_BLOCK[block.type][block.rotate](block.position, Math.sqrt(this.grid))
+            .filter(route => collisionBlocks.every(block => block.position !== route))
+        console.log("AVAILABLE ROUTES FOR THIS BLOCK -", block, "ROUTES -", routes)
+        if (routes.some(route => this.generatedBlocks.find(generated => generated.block.position === route))) {
+            return false;
+        } else {
+            return true;
+        }
 
+    }
     private findCollision(): { blocks: BlockType[], collision: number }[] | null {
         const collisions: { blocks: BlockType[], collision: number }[] = [];
         this.generatedBlocks.forEach((generated, i) => {
@@ -402,8 +412,9 @@ class LevelGenerator {
     private generateCollisionBlock(collisionPosition: number, blocks: BlockType[]) {
         let blockType: BlockType["type"] | null = null;
         let blockRotate: BlockType["rotate"] | null = null;
+        let isPlaceable: boolean = false;
 
-        while (typeof blockRotate !== "number") {
+        while (!isPlaceable) {
             blockType = getRandomBlockType();
             blockRotate = getRotate(
                 includes(checkForRules({
@@ -425,6 +436,13 @@ class LevelGenerator {
                     }
                 })) as BlockRotate[]
             )
+            if (typeof blockRotate === "number") {
+                isPlaceable = this.isCollisionBlockPlaceable({
+                    position: collisionPosition,
+                    rotate: blockRotate,
+                    type: blockType,
+                }, blocks)
+            }
         }
         console.log("BLOCK TYPE | BLOCK ROTATE", blockType, blockRotate)
         this.addCollisionBlock({
@@ -443,27 +461,31 @@ class LevelGenerator {
     }
     public generate() {
         this.generateFirstBlock();
-        let i = 0;
         while (this.shouldGenerate()) {
-            // i++;
-            // if (i > 6) break
+
             this.generateNewBlock();
             const collisions = this.findCollision()
-            console.log(collisions)
 
             if (collisions && collisions.length >= 1) {
                 this.generateCollisionBlock(collisions[0].collision, collisions[0].blocks);
             }
         }
-        console.log(this.generatedBlocks)
 
     }
     public getBlocks() {
         const blocks: Record<number, BlockType> = {};
-        for (const generated of this.generatedBlocks) {
+
+        this.generatedBlocks.forEach((generated, index) => {
+            generated.block["index"] = index;
             blocks[generated.block.position] = generated.block
-        }
-        return blocks;
+
+        })
+        return blocks
+
+        // for (const generated of this.generatedBlocks) {
+        //     blocks[generated.block.position] = generated.block
+        // }
+        // return blocks;
     }
 
 }

@@ -1,17 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import useBoard from "./hooks/useBoard";
-import { LEVELS_DATA } from "./data/levels";
 import Board from "./components/Board";
 import generateLevel from "./utils/generateLevel";
+import type { Level } from "./@types";
 
 const App = () => {
-    const [level, setLevel] = useState(0);
-    const [levelData, setLevelData] = useState(LEVELS_DATA[level])
-    const { board, rotateBlock } = useBoard(levelData);
+    const [stage, setStage] = useState<Level | null>(null);
+    const { board, rotateBlock } = useBoard(stage || { initial: {}, winState: [] });
+
+    useEffect(()=>{
+        createNewLevel()
+    } , [])
 
     function createNewLevel() {
         const level = generateLevel();
-        setLevelData(level);
+        setStage(level);
     }
 
     return (
@@ -20,8 +23,8 @@ const App = () => {
             <div>
 
                 <button onClick={() => {
-                    
-                        createNewLevel()
+
+                    createNewLevel()
 
                 }}>generate new level</button>
             </div>

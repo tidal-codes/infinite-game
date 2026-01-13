@@ -9,29 +9,32 @@ type BoardType = {
 export default function useBoard(level: BoardType) {
     const [board, setBoard] = useState<Block[]>();
     const [win, setWin] = useState(false);
-    useEffect(() => {
-        const board = Array.from({ length: 36 }).map((_, i) => {
-            if (!level.initial[i]) {
-                return ({
-                    type: "EMPTY",
-                    rotate: 0,
-                    position: i
-                } as Block)
-            }
-            return ({
-                type: level.initial[i].type,
-                rotate: level.initial[i].rotate,
-                position: level.initial[i].position
-            } as Block)
 
-        });
-        setBoard(board);
+    useEffect(() => {
+
+            const board = Array.from({ length: 36 }).map((_, i) => {
+                if (!level.initial[i]) {
+                    return ({
+                        type: "EMPTY",
+                        rotate: 0,
+                        position: i
+                    } as Block)
+                }
+                return ({
+                    type: level.initial[i].type,
+                    rotate: level.initial[i].rotate,
+                    position: level.initial[i].position,
+                    index: level.initial[i].index
+                } as Block)
+
+            });
+            setBoard(board);
     }, [level])
 
-    useEffect(() => {
-        if (!board) return;
-        const win = checkForWin(board || [], level.winState)
-    }, [board, level])
+    // useEffect(() => {
+    //     if (!board) return;
+    //     const win = checkForWin(board || [], level.winState)
+    // }, [board, level])
 
     function rotateBlock(position: number) {
         setBoard(prev => prev ? prev.map(block => {
