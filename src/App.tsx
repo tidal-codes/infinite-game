@@ -20,7 +20,9 @@ const App = () => {
             <div>
 
                 <button onClick={() => {
+                    
                         createNewLevel()
+
                 }}>generate new level</button>
             </div>
         </div>

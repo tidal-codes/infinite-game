@@ -152,7 +152,6 @@ function get_available_rotates_prev_base(type: Exclude<BlockType, "EMPTY">,
     if (prevDetails.type === "V") {
         availableRotates = ROTATES_BASE_ON_PREV_BLOCK2[prevDetails.type][prevDetails.rotate][type][wichSideIs]
     }
-    console.log("GO SEARCH FOR -", `${prevDetails.type} , ${prevDetails.rotate} , ${type} , ${wichSideIs}`)
     return availableRotates
 }
 
@@ -313,7 +312,7 @@ class LevelGenerator {
         let blockRotate: BlockType["rotate"] | null = null;
         let isPlaceable: boolean = false;
 
-        while (typeof blockRotate !== "number" && !isPlaceable) {
+        while (!isPlaceable) {
             blockType = getRandomBlockType();
             blockRotate = getRotate(checkForRules({
                 position: workPosition,
@@ -321,16 +320,14 @@ class LevelGenerator {
                 prevDetails: prevBlock
             }))
 
-            if (typeof blockType === "string" && typeof blockRotate === "number") {
-                if (this.isPlaceable({
+            if (typeof blockRotate === "number") {
+                isPlaceable = this.isPlaceable({
                     position: workPosition,
                     rotate: blockRotate,
                     type: blockType
-                }, prevBlock.position)) {
-                    isPlaceable = true;
-                }
-            }
+                }, prevBlock.position)
 
+            }
         }
 
         this.addNewBlock({
@@ -341,6 +338,7 @@ class LevelGenerator {
     }
 
     private addNewBlock(block: BlockType, prevBlockPosition: number) {
+
         this.generatedBlocks.push({
             block,
             routes: getBlockRoutes(block, prevBlockPosition, this.grid)
@@ -374,13 +372,75 @@ class LevelGenerator {
             return true;
         }
     }
+
+    private findCollision(): { blocks: BlockType[], collision: number }[] | null {
+        const collisions: { blocks: BlockType[], collision: number }[] = [];
+        this.generatedBlocks.forEach((generated, i) => {
+            if (!this.generatedBlocks[i + 1]) return;
+            for (let index = i + 1; index < this.generatedBlocks.length; index++) {
+                generated.routes.forEach(route => {
+                    if (this.generatedBlocks[index].routes.includes(route)) {
+                        collisions.push({
+                            collision: route,
+                            blocks: [
+                                generated.block,
+                                this.generatedBlocks[index].block
+                            ]
+                        })
+                        this.removeRouteFromAll(route);
+                    }
+                })
+            }
+        })
+        return collisions;
+    }
+    private removeRouteFromAll(route: number) {
+        this.generatedBlocks.forEach(generated => {
+            generated.routes = generated.routes.filter(num => num !== route)
+        })
+    }
+    private generateCollisionBlock(collisionPosition: number, blocks: BlockType[]) {
+        let blockType: BlockType["type"] | null = null;
+        let blockRotate: BlockType["rotate"] | null = null;
+
+        while (typeof blockRotate !== "number") {
+            blockType = getRandomBlockType();
+            blockRotate = getRotate(
+                includes(checkForRules({
+                    position: collisionPosition,
+                    type: blockType,
+                    prevDetails: {
+                        position: blocks[0].position,
+                        rotate: blocks[0].rotate,
+                        type: blocks[0].type
+                    }
+
+                }), checkForRules({
+                    position: collisionPosition,
+                    type: blockType,
+                    prevDetails: {
+                        position: blocks[1].position,
+                        rotate: blocks[1].rotate,
+                        type: blocks[1].type
+                    }
+                })) as BlockRotate[]
+            )
+        }
+        console.log("BLOCK TYPE | BLOCK ROTATE", blockType, blockRotate)
+    }
     public generate() {
         this.generateFirstBlock();
         let i = 0;
         while (this.shouldGenerate()) {
             i++;
-            if (i > 3) break
+            if (i > 6) break
             this.generateNewBlock();
+            const collisions = this.findCollision()
+            console.log(collisions)
+
+            if (collisions && collisions.length >= 1) {
+                this.generateCollisionBlock(collisions[0].collision, collisions[0].blocks);
+            }
         }
 
     }

@@ -311,11 +311,11 @@ export const ROTATES_BASE_ON_PREV_BLOCK2: rbo = {
             },
             "J": {
                 "BOTTOM": [0, 3],
-                "TOP": [1, 3]
+                "TOP": [1,2]
             },
             "V": {
-                "BOTTOM": [1, 2, 3],
-                "TOP": [0, 1, 3]
+                "BOTTOM": [0,1,3],
+                "TOP": [1,2,3]
             },
         },
         1: {
