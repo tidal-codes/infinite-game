@@ -8,13 +8,13 @@ const App = () => {
     const [stage, setStage] = useState<Level | null>(null);
     const { board, rotateBlock } = useBoard(stage || { initial: {}, winState: [] });
 
-    useEffect(()=>{
+    useEffect(() => {
         createNewLevel()
-    } , [])
+    }, [])
 
     function createNewLevel() {
-        const level = generateLevel();
-        setStage(level);
+       const level = generateLevel();
+        setStage(level);    
     }
 
     return (

@@ -65,7 +65,7 @@ const RULES = {
             rotates: [1, 3]
         },
         "V": {
-            rotates: []
+            rotates: [2]
         },
         "J": {
             rotates: [1, 2]
@@ -276,25 +276,25 @@ export const ROTATES_BASE_ON_PREV_BLOCK2: rbo = {
     "C": {
         0: {
             "C": [2],
-            "I": [0, 2],
+            "I": [0],
             "J": [1, 2],
             "V": [1, 2, 3],
         },
         1: {
             "C": [3],
-            "I": [1, 3],
+            "I": [1],
             "J": [2, 3],
             "V": [0, 2, 3],
         },
         2: {
             "C": [0],
-            "I": [2, 0],
+            "I": [0],
             "J": [0, 3],
             "V": [0, 1, 3],
         },
         3: {
             "C": [1],
-            "I": [1, 3],
+            "I": [1],
             "J": [0, 1],
             "V": [0, 1, 2],
         },
@@ -306,7 +306,7 @@ export const ROTATES_BASE_ON_PREV_BLOCK2: rbo = {
                 "TOP": [2]
             },
             "I": {
-                "BOTTOM": [2],
+                "BOTTOM": [0],
                 "TOP": [0]
             },
             "J": {
@@ -324,7 +324,7 @@ export const ROTATES_BASE_ON_PREV_BLOCK2: rbo = {
                 "RIGHT": [3]
             },
             "I": {
-                "LEFT": [3],
+                "LEFT": [1],
                 "RIGHT": [1]
             },
             "J": {
@@ -342,7 +342,7 @@ export const ROTATES_BASE_ON_PREV_BLOCK2: rbo = {
                 "TOP": [2]
             },
             "I": {
-                "BOTTOM": [2],
+                "BOTTOM": [0],
                 "TOP": [0]
             },
             "J": {
@@ -360,7 +360,7 @@ export const ROTATES_BASE_ON_PREV_BLOCK2: rbo = {
                 "RIGHT": [3]
             },
             "I": {
-                "LEFT": [3],
+                "LEFT": [1],
                 "RIGHT": [1]
             },
             "J": {
@@ -380,7 +380,7 @@ export const ROTATES_BASE_ON_PREV_BLOCK2: rbo = {
                 "RIGHT": [3]
             },
             "I": {
-                "TOP": [2],
+                "TOP": [0],
                 "RIGHT": [1]
             },
             "J": {
@@ -418,7 +418,7 @@ export const ROTATES_BASE_ON_PREV_BLOCK2: rbo = {
             },
             "I": {
                 "BOTTOM": [0],
-                "LEFT": [3]
+                "LEFT": [1]
             },
             "J": {
                 "BOTTOM": [0, 3],
@@ -435,7 +435,7 @@ export const ROTATES_BASE_ON_PREV_BLOCK2: rbo = {
                 "TOP": [2]
             },
             "I": {
-                "LEFT": [3],
+                "LEFT": [1],
                 "TOP": [0]
             },
             "J": {
@@ -457,7 +457,7 @@ export const ROTATES_BASE_ON_PREV_BLOCK2: rbo = {
             },
             "I": {
                 "TOP": [0],
-                "LEFT": [3],
+                "LEFT": [1],
                 "RIGHT": [1]
             },
             "J": {
@@ -478,7 +478,7 @@ export const ROTATES_BASE_ON_PREV_BLOCK2: rbo = {
                 "TOP": [2]
             },
             "I": {
-                "BOTTOM": [2],
+                "BOTTOM": [0],
                 "RIGHT": [1],
                 "TOP": [0]
             },
@@ -501,7 +501,7 @@ export const ROTATES_BASE_ON_PREV_BLOCK2: rbo = {
             },
             "I": {
                 "BOTTOM": [0],
-                "LEFT": [3],
+                "LEFT": [1],
                 "RIGHT": [1]
             },
             "J": {
@@ -522,7 +522,7 @@ export const ROTATES_BASE_ON_PREV_BLOCK2: rbo = {
                 "TOP": [2]
             },
             "I": {
-                "BOTTOM": [2],
+                "BOTTOM": [0],
                 "LEFT": [1],
                 "TOP": [0]
             },

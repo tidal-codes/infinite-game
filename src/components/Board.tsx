@@ -2,7 +2,6 @@ import type { Block as BlockType } from "../@types";
 import Block from "./Block";
 
 const Board = ({ data, rotateBlock }: { data: BlockType[], rotateBlock: (n: number) => void }) => {
-    console.log("DATA" , data)
     return (
         <div className="grid grid-cols-6 border">
             {data.map((block, i) => {
