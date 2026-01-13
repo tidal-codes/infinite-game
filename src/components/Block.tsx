@@ -4,7 +4,7 @@ import './style.css';
 
 const Block = ({ type, rotate, position, rotateBlock }: Block & { rotateBlock: (n: number) => void }) => {
     return (
-        <div className='border w-15 h-15 bg-pink-200' onClick={() => rotateBlock(position)}>
+        <div className='w-15 h-15 bg-pink-200' onClick={() => rotateBlock(position)}>
             <div className={` rotate-${rotate}`}>
                 {blockPngs[type] && <img className="select-none" src={blockPngs[type]} />}
             </div>

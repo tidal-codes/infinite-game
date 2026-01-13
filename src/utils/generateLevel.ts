@@ -427,13 +427,26 @@ class LevelGenerator {
             )
         }
         console.log("BLOCK TYPE | BLOCK ROTATE", blockType, blockRotate)
+        this.addCollisionBlock({
+            position: collisionPosition,
+            type: blockType,
+            rotate: blockRotate
+        }, blocks)
+    }
+    private addCollisionBlock(block: BlockType, prevBlocks: BlockType[]) {
+        const routes = NEXT_BLOCK[block.type][block.rotate](block.position, Math.sqrt(this.grid))
+            .filter(position => prevBlocks.every(block => block.position !== position))
+        this.generatedBlocks.push({
+            block,
+            routes
+        })
     }
     public generate() {
         this.generateFirstBlock();
         let i = 0;
         while (this.shouldGenerate()) {
-            i++;
-            if (i > 6) break
+            // i++;
+            // if (i > 6) break
             this.generateNewBlock();
             const collisions = this.findCollision()
             console.log(collisions)
@@ -442,6 +455,7 @@ class LevelGenerator {
                 this.generateCollisionBlock(collisions[0].collision, collisions[0].blocks);
             }
         }
+        console.log(this.generatedBlocks)
 
     }
     public getBlocks() {
