@@ -6,6 +6,7 @@ const Board = ({ data, rotateBlock }: { data: BlockType[], rotateBlock: (n: numb
         <div className="grid grid-cols-6 border">
             {data.map((block, i) => {
                 return <Block key={i}
+                    num={i}
                     type={block.type}
                     rotate={block.rotate}
                     position={block.position}

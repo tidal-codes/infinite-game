@@ -173,16 +173,10 @@ class LevelGenerator {
     }
 
     private generateNewBlock() {
-
-        if (this.getLastActiveBlockIndex() < 0) {
-            console.log("------------ LAST ACTIVE BLOCK INDEX NOT FOUND -------------")
-            this.generatedBlocks
-        }
         const prevBlock: Block = this.generatedBlocks[this.getLastActiveBlockIndex()].block;
         const workPosition = this.getLastActiveRoute();
 
-        if (typeof workPosition !== "number" || !prevBlock) return;
-
+        if (typeof workPosition !== "number" || !prevBlock || this.isBlockFilled(workPosition)) return;
 
         let blockType: BlockType | null = null;
         let blockRotate: BlockRotate | null = null;
@@ -220,19 +214,34 @@ class LevelGenerator {
     }
 
     private addNewBlock(block: Block, prevBlockPosition: number | null) {
-        this.generatedBlocks.push({
-            block,
-            routes: getBlockRoutes(block, prevBlockPosition, this.grid)
-        })
+        this.generatedBlocks = [
+            ...this.generatedBlocks,
+            {
+                block,
+                routes: getBlockRoutes(block, prevBlockPosition, this.grid)
+            }
+        ]
     }
 
     private getLastActiveRoute() {
-        let lastActiveRouteIndex = this.getLastActiveBlockIndex();
-        if (typeof lastActiveRouteIndex === "number") {
-            return this.generatedBlocks[lastActiveRouteIndex].routes.pop()
+        let lastActiveBlockIndex = this.getLastActiveBlockIndex();
+        if (typeof lastActiveBlockIndex === "number") {
+            // return this.generatedBlocks[lastActiveRouteIndex].routes.pop()
+            const lastActiveBlock = this.generatedBlocks[lastActiveBlockIndex];
+            this.generatedBlocks = this.generatedBlocks.map((generate, i) => {
+                if (i === lastActiveBlockIndex) {
+                    return {
+                        ...generate,
+                        routes: generate.routes.slice(0, -1)
+                    }
+                }
+                return generate;
+            })
+            return lastActiveBlock.routes[lastActiveBlock.routes.length - 1];
         }
-        return null
     }
+    //     return null
+    // }
 
     private getLastActiveBlockIndex() {
 
@@ -249,6 +258,9 @@ class LevelGenerator {
         return this.generatedBlocks.some(generated => generated.routes.length)
     }
 
+    private isBlockFilled(position: number): boolean {
+        return this.generatedBlocks.some(generated => generated.block.position === position);
+    }
     private isPlaceable(block: Block, prevBlockPosition: number): boolean {
         const routes = getBlockRoutes(block, prevBlockPosition, this.grid)
         // return this.generatedBlocks.some(generated => routes.some(route => route === generated.block.position))
@@ -268,38 +280,80 @@ class LevelGenerator {
     private findCollision(): { blocks: Block[], collision: number }[] | null {
         const collisions: { blocks: Block[], collision: number }[] = [];
 
-        this.generatedBlocks.forEach((generated, i) => {
-            if (!this.generatedBlocks[i + 1]) return;
-            for (let index = i + 1; index < this.generatedBlocks.length; index++) {
-                generated.routes.forEach(route => {
-                    if (this.generatedBlocks[index].routes.includes(route)) {
-                        collisions.push({
-                            collision: route,
-                            blocks: [
-                                generated.block,
-                                this.generatedBlocks[index].block
-                            ]
-                        })
-                        this.removeRouteFromAll(route);
-                    }
-                })
-            }
-        })
 
+        for (let i = 0; i < this.generatedBlocks.length; i++) {
+            const currentItem = this.generatedBlocks[i];
+            const currentRoutes = currentItem.routes;
+
+            for (let route of currentRoutes) {
+                const collisionBlocks = [currentItem.block];
+
+                for (let j = 0; j < this.generatedBlocks.length; j++) {
+                    if (i === j) continue;
+
+                    if (this.generatedBlocks[j].routes.includes(route)) {
+                        collisionBlocks.push(this.generatedBlocks[j].block);
+                    }
+                }
+
+                if (collisionBlocks.length > 1) {
+                    collisions.push({
+                        blocks: collisionBlocks,
+                        collision: route
+                    })
+                }
+            }
+        }
+
+
+
+        // this.generatedBlocks.forEach((generated, i) => {
+        //     if (!this.generatedBlocks[i + 1]) return;
+        //     for (let index = i + 1; index < this.generatedBlocks.length; index++) {
+        //         generated.routes.forEach(route => {
+        //             if (this.generatedBlocks[index].routes.includes(route)) {
+        //                 collisions.push({
+        //                     collision: route,
+        //                     blocks: [
+        //                         generated.block,
+        //                         this.generatedBlocks[index].block
+        //                     ]
+        //                 })
+        //                 // this.removeRouteFromAll(route);
+        //             }
+        //         })
+        //     }
+        // })
+        collisions.forEach(coll => {
+            console.log("- FOUNDED COLLISION IN THIS POSITION - ", coll.collision)
+            console.log(collisions)
+            console.log("__________________")
+        })
         return collisions;
     }
 
     private removeRouteFromAll(route: number) {
-        this.generatedBlocks.forEach(generated => {
-            generated.routes = generated.routes.filter(num => num !== route)
+        const generatedBlocks = JSON.parse(JSON.stringify(this.generatedBlocks)) as GeneratedBlock[];
+        generatedBlocks.forEach(generated => {
+            generated.routes = generated.routes.filter(routeNumber => routeNumber !== route)
         })
+        this.generatedBlocks = generatedBlocks;
+
+        // this.generatedBlocks = this.generatedBlocks.map(generated => ({
+        //     ...generated,
+        //     routes: generated.routes.filter(routeNumber => routeNumber !== route)
+        // }))
+
+        // this.generatedBlocks.forEach(generated => {
+        //     generated.routes = generated.routes.filter(num => num !== route)
+        // })
     }
 
     private generateCollisionBlock(collisionPosition: number, blocks: Block[]) {
+        if (this.isBlockFilled(collisionPosition)) return;
         let blockType: BlockType | null = null;
         let blockRotate: BlockRotate | null = null;
         let isPlaceable: boolean = false;
-
         let i = 0;
         while (!isPlaceable) {
             if (i >= 600) {
@@ -328,10 +382,6 @@ class LevelGenerator {
                     type: blocks[1].type
                 }
             })
-            console.log(`+++ First Block Available Routes For this type ${blockType} +++`)
-            console.log(firstBlockAvailableRoutes)
-            console.log(`+++ second Block Available Routes For this type ${blockType} +++`)
-            console.log(secondBlockAvailableRoutes)
 
             blockRotate = getRotate(mergeCollisionArrays(
                 firstBlockAvailableRoutes,
@@ -348,7 +398,6 @@ class LevelGenerator {
             }
         }
 
-        console.log("COLL BLOCK", blockType, blockRotate, collisionPosition)
         if (blockType === null || blockRotate === null) return;
 
         this.addCollisionBlock({
@@ -361,425 +410,25 @@ class LevelGenerator {
     private addCollisionBlock(block: Block, prevBlocks: Block[]) {
         const routes = getBlockRoutes(block, null, this.grid)
             .filter(position => prevBlocks.every(block => block.position !== position))
-        this.generatedBlocks.push({
-            block,
-            routes
-        })
+        this.generatedBlocks = [
+            ...this.generatedBlocks,
+            { block, routes }
+        ]
     }
 
     public generate() {
         this.generateFirstBlock();
-        if (this.shouldGenerate()) {
+        while (this.shouldGenerate()) {
             this.generateNewBlock();
             const collisions = this.findCollision();
             if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 1");
                 collisions.forEach(collision => {
                     this.generateCollisionBlock(collision.collision, collision.blocks);
+                    this.removeRouteFromAll(collision.collision)
                 })
 
             }
         }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 2");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 3");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 4");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 5");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 6");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 7");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 8");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 9");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 10");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 11");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 12");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 13");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 14");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 15");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 16");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 17");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 18");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 19");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 20");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 21");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 22");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 23");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 24");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 25");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 26");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 27");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 28");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 29");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 30");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 31");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 32");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 33");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 34");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 35");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-        if (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                console.log("COLLISION DETECTED", collisions, "INDEX 36");
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                })
-
-            }
-        }
-
-
-
-
-        // this.generateNewBlock();
-
-        // while (this.shouldGenerate()) {
-        //     this.generateNewBlock();
-        //     const collisions = this.findCollision()
-        //     if (collisions && collisions.length > 0) console.log("COLLISION -", collisions, "- ON -", i - 1)
-
-        //     if (collisions && collisions.length >= 1) {
-        //         this.generateCollisionBlock(collisions[0].collision, collisions[0].blocks);
-        //     }
-        // }
     }
 
     public getBlocks() {
