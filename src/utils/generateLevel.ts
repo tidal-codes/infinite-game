@@ -4,7 +4,9 @@ import RULES, { NEXT_BLOCK, ROTATES_BASE_ON_PREV_BLOCK2 } from "./rules";
 export default function generateLevel(): Level {
     console.clear()
     const generator = new LevelGenerator(36);
+    let now = performance.now();
     generator.generate();
+    console.log(performance.now() - now)
     const blocks = generator.getBlocks();
 
 
@@ -29,8 +31,9 @@ function getRandomBlockType(): BlockType {
     }
     return type
 }
-function getRandomPosition(grid: number): number {
-    return Math.floor(Math.random() * grid);
+function getRandomPosition(availablePositions: number[]): number {
+    const index = Math.floor(Math.random() * availablePositions.length);
+    return availablePositions[index];
 }
 function getCorners(totalBlocks: number): Corner[] {
     if (Math.sqrt(totalBlocks) % 1 !== 0) throw Error('error');
@@ -159,17 +162,36 @@ class LevelGenerator {
     constructor(private grid: number) { }
 
     private generateFirstBlock() {
-        const position = getRandomPosition(this.grid);
+        let position = null;
         const type = "C";
-        let rotate = getRotate(checkForRules({ position, type }));
-        if (typeof rotate !== "number") {
-            rotate = getRandomRotate();
+        let rotate = null;
+
+        let isPlaceable = false;
+        while (!isPlaceable) {
+            position = getRandomPosition(this.getAvailablePositions());
+            rotate = getRotate(checkForRules({ position, type }));
+            if (typeof rotate !== "number") {
+                rotate = getRandomRotate();
+            }
+
+            if (this.isPlaceable({
+                position,
+                rotate,
+                type
+            }, null)) {
+                isPlaceable = true;
+            }
         }
         this.addNewBlock({
             type,
-            rotate,
-            position
+            rotate: rotate!,
+            position: position!
         }, null);
+    }
+
+    private getAvailablePositions(): number[] {
+        const allPositions = Array.from({ length: this.grid }, (_, i) => i);
+        return allPositions.filter(position => this.generatedBlocks.every(generated => generated.block.position !== position))
     }
 
     private generateNewBlock(): Block | undefined {
@@ -269,9 +291,8 @@ class LevelGenerator {
     private isBlockFilled(position: number): boolean {
         return this.generatedBlocks.some(generated => generated.block.position === position);
     }
-    private isPlaceable(block: Block, prevBlockPosition: number): boolean {
+    private isPlaceable(block: Block, prevBlockPosition: number | null): boolean {
         const routes = getBlockRoutes(block, prevBlockPosition, this.grid)
-        // return this.generatedBlocks.some(generated => routes.some(route => route === generated.block.position))
         if (routes.some(route => this.generatedBlocks.find(generated => generated.block.position === route) !== undefined)) {
             return false;
         }
@@ -386,68 +407,60 @@ class LevelGenerator {
         }
     }
 
-    private addCollisionBlock(block: Block, prevBlocks: Block[]) {
-        const routes = getBlockRoutes(block, null, this.grid)
-            .filter(position => prevBlocks.every(block => block.position !== position))
-        this.generatedBlocks = [
-            ...this.generatedBlocks,
-            { block, routes }
-        ]
-    }
-
     public generate() {
-        this.generateFirstBlock();
+        while (this.getAvailablePositions().length > 15) {
+            this.generateFirstBlock();
 
-        while (this.shouldGenerate()) {
-            const newBlock = this.generateNewBlock();
-            if (!newBlock) break;
+            while (this.shouldGenerate()) {
+                const newBlock = this.generateNewBlock();
+                if (!newBlock) break;
 
-            const lastActiveBlockIndex = this.getLastActiveBlockIndex();
+                const lastActiveBlockIndex = this.getLastActiveBlockIndex();
 
-            type Process = { block: Block, previousBlocks: Block[] }
+                type Process = { block: Block, previousBlocks: Block[] }
 
-            const pendingBlocks: Process[] = [{
-                block: newBlock,
-                previousBlocks: [this.generatedBlocks[lastActiveBlockIndex].block]
-            }];
-            const routesToRemove = new Set<number>()
-            const blocksToAdd: Process[] = [];
+                const pendingBlocks: Process[] = [{
+                    block: newBlock,
+                    previousBlocks: [this.generatedBlocks[lastActiveBlockIndex].block]
+                }];
+                const routesToRemove = new Set<number>()
+                const blocksToAdd: Process[] = [];
 
-            while (pendingBlocks.length > 0) {
-                const process = pendingBlocks.shift()!;
-                const processBlockRoutes = getBlockRoutes(process.block, null, this.grid).filter(route => process.previousBlocks.every(block => route !== block.position));
-                const collisions = this.findCollision(process.block, processBlockRoutes);
-                blocksToAdd.push(process);
+                while (pendingBlocks.length > 0) {
+                    const process = pendingBlocks.shift()!;
+                    const processBlockRoutes = getBlockRoutes(process.block, null, this.grid).filter(route => process.previousBlocks.every(block => route !== block.position));
+                    const collisions = this.findCollision(process.block, processBlockRoutes);
+                    blocksToAdd.push(process);
 
-                if (!collisions || collisions.length === 0) continue;
+                    if (!collisions || collisions.length === 0) continue;
 
-                for (const collision of collisions) {
-                    const collisionBlock = this.generateCollisionBlock(collision.collision, collision.blocks);
-                    if (!collisionBlock) break;
+                    for (const collision of collisions) {
+                        const collisionBlock = this.generateCollisionBlock(collision.collision, collision.blocks);
+                        if (!collisionBlock) break;
 
-                    pendingBlocks.push({
-                        block: collisionBlock,
-                        previousBlocks: collision.blocks
-                    })
+                        pendingBlocks.push({
+                            block: collisionBlock,
+                            previousBlocks: collision.blocks
+                        })
 
-                    routesToRemove.add(collisionBlock.position);
+                        routesToRemove.add(collisionBlock.position);
+                    }
                 }
-            }
 
-            for (const blockToAdd of blocksToAdd) {
-                this.generatedBlocks.push({
-                    block: blockToAdd.block,
-                    routes: getBlockRoutes(blockToAdd.block, null, this.grid).filter(route => blockToAdd.previousBlocks.every(block => route !== block.position))
-                })
+                for (const blockToAdd of blocksToAdd) {
+                    this.generatedBlocks.push({
+                        block: blockToAdd.block,
+                        routes: getBlockRoutes(blockToAdd.block, null, this.grid).filter(route => blockToAdd.previousBlocks.every(block => route !== block.position))
+                    })
+                }
+                this.removeRoutesFromAll(blocksToAdd.map(blockToAdd => blockToAdd.block.position));
             }
-            this.removeRoutesFromAll(blocksToAdd.map(blockToAdd => blockToAdd.block.position));
         }
     }
 
     public getBlocks() {
         const blocks: Record<number, Block> = {};
-        this.generatedBlocks.forEach((generated, index) => {
-            generated.block["index"] = index;
+        this.generatedBlocks.forEach(generated => {
             blocks[generated.block.position] = generated.block
 
         })

@@ -13,8 +13,8 @@ const App = () => {
     }, [])
 
     function createNewLevel() {
-       const level = generateLevel();
-        setStage(level);    
+        const level = generateLevel();
+        setStage(level);
     }
 
     return (
@@ -24,7 +24,9 @@ const App = () => {
 
                 <button onClick={() => {
 
-                    createNewLevel()
+                    // setInterval(() => {
+                        createNewLevel()
+                    // }, 500);
 
                 }}>generate new level</button>
             </div>

@@ -1,33 +1,30 @@
-var __assign = (this && this.__assign) || function () {
-    __assign = Object.assign || function(t) {
-        for (var s, i = 1, n = arguments.length; i < n; i++) {
-            s = arguments[i];
-            for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p))
-                t[p] = s[p];
-        }
-        return t;
-    };
-    return __assign.apply(this, arguments);
-};
-var blocks = [
-    {
-        block: {
-            position: 3
-        },
-        routes: [1, 3, 7]
-    },
+var generatedItems = [
     {
         block: {
             position: 2
-        },
-        routes: [0, 5, 3]
+        }
+    },
+    {
+        block: {
+            position: 12
+        }
+    },
+    {
+        block: {
+            position: 24
+        }
+    },
+    {
+        block: {
+            position: 33
+        }
+    },
+    {
+        block: {
+            position: 9
+        }
     },
 ];
-var lastIndex = 1;
-blocks = blocks.map(function (block, idx) {
-    if (lastIndex === idx) {
-        return __assign(__assign({}, block), { routes: [] });
-    }
-    return block;
-});
-console.log(blocks);
+var grid = 36;
+var allBlocks = Array.from({ length: grid }, function (_, i) { return i; });
+console.log(allBlocks.filter(function (position) { return generatedItems.every(function (generated) { return generated.block.position !== position; }); }));
