@@ -172,8 +172,11 @@ class LevelGenerator {
         }, null);
     }
 
-    private generateNewBlock() {
-        const prevBlock: Block = this.generatedBlocks[this.getLastActiveBlockIndex()].block;
+    private generateNewBlock(): Block | undefined {
+        const lastActive = this.getLastActiveBlockIndex();
+        if (lastActive === -1) return;
+        const prevBlock = this.generatedBlocks[lastActive].block;
+
         const workPosition = this.getLastActiveRoute();
 
         if (typeof workPosition !== "number" || !prevBlock || this.isBlockFilled(workPosition)) return;
@@ -205,12 +208,14 @@ class LevelGenerator {
 
             }
         }
+
         if (blockType === null || blockRotate === null) return;
-        this.addNewBlock({
+
+        return {
             type: blockType,
             rotate: blockRotate,
             position: workPosition
-        }, prevBlock.position)
+        }
     }
 
     private addNewBlock(block: Block, prevBlockPosition: number | null) {
@@ -225,20 +230,23 @@ class LevelGenerator {
 
     private getLastActiveRoute() {
         let lastActiveBlockIndex = this.getLastActiveBlockIndex();
-        if (typeof lastActiveBlockIndex === "number") {
-            // return this.generatedBlocks[lastActiveRouteIndex].routes.pop()
-            const lastActiveBlock = this.generatedBlocks[lastActiveBlockIndex];
-            this.generatedBlocks = this.generatedBlocks.map((generate, i) => {
-                if (i === lastActiveBlockIndex) {
-                    return {
-                        ...generate,
-                        routes: generate.routes.slice(0, -1)
-                    }
-                }
-                return generate;
-            })
-            return lastActiveBlock.routes[lastActiveBlock.routes.length - 1];
-        }
+        if (lastActiveBlockIndex === -1) return undefined;
+        // return this.generatedBlocks[lastActiveRouteIndex].routes.pop()
+        const last = this.generatedBlocks[lastActiveBlockIndex];
+        const lastRoute = last.routes[last.routes.length - 1];
+        return lastRoute
+
+        // const lastActiveBlock = this.generatedBlocks[lastActiveBlockIndex];
+        // this.generatedBlocks = this.generatedBlocks.map((generate, i) => {
+        //     if (i === lastActiveBlockIndex) {
+        //         return {
+        //             ...generate,
+        //             routes: generate.routes.slice(0, -1)
+        //         }
+        //     }
+        //     return generate;
+        // })
+        // return lastActiveBlock.routes[lastActiveBlock.routes.length - 1];
     }
     //     return null
     // }
@@ -277,79 +285,50 @@ class LevelGenerator {
         return true;
     }
 
-    private findCollision(): { blocks: Block[], collision: number }[] | null {
+    private findCollision(
+        newBlock: Block,
+        newRoutes: number[]
+    ): { blocks: Block[], collision: number }[] | null {
+
         const collisions: { blocks: Block[], collision: number }[] = [];
 
+        for (const route of newRoutes) {
+            const collidedBlocks: Block[] = [];
 
-        for (let i = 0; i < this.generatedBlocks.length; i++) {
-            const currentItem = this.generatedBlocks[i];
-            const currentRoutes = currentItem.routes;
-
-            for (let route of currentRoutes) {
-                const collisionBlocks = [currentItem.block];
-
-                for (let j = 0; j < this.generatedBlocks.length; j++) {
-                    if (i === j) continue;
-
-                    if (this.generatedBlocks[j].routes.includes(route)) {
-                        collisionBlocks.push(this.generatedBlocks[j].block);
-                    }
+            for (const g of this.generatedBlocks) {
+                if (g.routes.includes(route)) {
+                    collidedBlocks.push(g.block);
                 }
+            }
 
-                if (collisionBlocks.length > 1) {
-                    collisions.push({
-                        blocks: collisionBlocks,
-                        collision: route
-                    })
-                }
+            if (collidedBlocks.length > 0) {
+                collisions.push({
+                    blocks: [newBlock, ...collidedBlocks],
+                    collision: route
+                });
             }
         }
 
-
-
-        // this.generatedBlocks.forEach((generated, i) => {
-        //     if (!this.generatedBlocks[i + 1]) return;
-        //     for (let index = i + 1; index < this.generatedBlocks.length; index++) {
-        //         generated.routes.forEach(route => {
-        //             if (this.generatedBlocks[index].routes.includes(route)) {
-        //                 collisions.push({
-        //                     collision: route,
-        //                     blocks: [
-        //                         generated.block,
-        //                         this.generatedBlocks[index].block
-        //                     ]
-        //                 })
-        //                 // this.removeRouteFromAll(route);
-        //             }
-        //         })
-        //     }
-        // })
-        collisions.forEach(coll => {
-            console.log("- FOUNDED COLLISION IN THIS POSITION - ", coll.collision)
-            console.log(collisions)
-            console.log("__________________")
-        })
-        return collisions;
+        return collisions.length ? collisions : null;
     }
 
-    private removeRouteFromAll(route: number) {
-        const generatedBlocks = JSON.parse(JSON.stringify(this.generatedBlocks)) as GeneratedBlock[];
-        generatedBlocks.forEach(generated => {
-            generated.routes = generated.routes.filter(routeNumber => routeNumber !== route)
-        })
-        this.generatedBlocks = generatedBlocks;
-
-        // this.generatedBlocks = this.generatedBlocks.map(generated => ({
-        //     ...generated,
-        //     routes: generated.routes.filter(routeNumber => routeNumber !== route)
-        // }))
-
-        // this.generatedBlocks.forEach(generated => {
-        //     generated.routes = generated.routes.filter(num => num !== route)
-        // })
+    private removeRoutesFromAll(routes: number[]) {
+        if (!routes || routes.length === 0) return;
+        const toRemove = new Set(routes);
+        this.generatedBlocks = this.generatedBlocks.map(g => ({
+            ...g,
+            routes: g.routes.filter(r => !toRemove.has(r))
+        }));
+        for (const r of routes) {
+            const still = this.generatedBlocks.filter(g => g.routes.includes(r));
+            if (still.length > 0) {
+                console.error('Route not removed after removeRoutesFromAll:', r, 'remaining blocks:', still);
+            }
+        }
     }
 
-    private generateCollisionBlock(collisionPosition: number, blocks: Block[]) {
+
+    private generateCollisionBlock(collisionPosition: number, blocks: Block[]): Block | undefined {
         if (this.isBlockFilled(collisionPosition)) return;
         let blockType: BlockType | null = null;
         let blockRotate: BlockRotate | null = null;
@@ -400,11 +379,11 @@ class LevelGenerator {
 
         if (blockType === null || blockRotate === null) return;
 
-        this.addCollisionBlock({
-            position: collisionPosition,
+        return {
             type: blockType,
-            rotate: blockRotate
-        }, blocks)
+            rotate: blockRotate,
+            position: collisionPosition
+        }
     }
 
     private addCollisionBlock(block: Block, prevBlocks: Block[]) {
@@ -418,16 +397,50 @@ class LevelGenerator {
 
     public generate() {
         this.generateFirstBlock();
-        while (this.shouldGenerate()) {
-            this.generateNewBlock();
-            const collisions = this.findCollision();
-            if (collisions && collisions.length > 0) {
-                collisions.forEach(collision => {
-                    this.generateCollisionBlock(collision.collision, collision.blocks);
-                    this.removeRouteFromAll(collision.collision)
-                })
 
+        while (this.shouldGenerate()) {
+            const newBlock = this.generateNewBlock();
+            if (!newBlock) break;
+
+            const lastActiveBlockIndex = this.getLastActiveBlockIndex();
+
+            type Process = { block: Block, previousBlocks: Block[] }
+
+            const pendingBlocks: Process[] = [{
+                block: newBlock,
+                previousBlocks: [this.generatedBlocks[lastActiveBlockIndex].block]
+            }];
+            const routesToRemove = new Set<number>()
+            const blocksToAdd: Process[] = [];
+
+            while (pendingBlocks.length > 0) {
+                const process = pendingBlocks.shift()!;
+                const processBlockRoutes = getBlockRoutes(process.block, null, this.grid).filter(route => process.previousBlocks.every(block => route !== block.position));
+                const collisions = this.findCollision(process.block, processBlockRoutes);
+                blocksToAdd.push(process);
+
+                if (!collisions || collisions.length === 0) continue;
+
+                for (const collision of collisions) {
+                    const collisionBlock = this.generateCollisionBlock(collision.collision, collision.blocks);
+                    if (!collisionBlock) break;
+
+                    pendingBlocks.push({
+                        block: collisionBlock,
+                        previousBlocks: collision.blocks
+                    })
+
+                    routesToRemove.add(collisionBlock.position);
+                }
             }
+
+            for (const blockToAdd of blocksToAdd) {
+                this.generatedBlocks.push({
+                    block: blockToAdd.block,
+                    routes: getBlockRoutes(blockToAdd.block, null, this.grid).filter(route => blockToAdd.previousBlocks.every(block => route !== block.position))
+                })
+            }
+            this.removeRoutesFromAll(blocksToAdd.map(blockToAdd => blockToAdd.block.position));
         }
     }
 
@@ -442,4 +455,5 @@ class LevelGenerator {
     }
 
 }
+
 
