@@ -6,6 +6,7 @@ export interface Block {
     position: number,
 }
 export interface ProccessedBlock extends Block {
+    id: string;
     color: string;
 }
 export interface Level {

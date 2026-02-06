@@ -6,8 +6,7 @@ import type { Level } from "./@types";
 
 const App = () => {
     const [stage, setStage] = useState<Level | null>(null);
-    const { board, rotateBlock } = useBoard(stage || { initial: {}, winState: [] });
-
+    const { board, win, rotateBlock } = useBoard(stage || { initial: {}, winState: [] });
     useEffect(() => {
         createNewLevel()
     }, [])
@@ -19,7 +18,7 @@ const App = () => {
 
     return (
         <div className="h-screen w-full flex items-center justify-center bg-[#fce6d2]">
-            {board && <Board data={board} rotateBlock={rotateBlock} />}
+            {board && <Board data={board} winState={win} rotateBlock={rotateBlock} />}
             <div>
 
                 <button onClick={() => {

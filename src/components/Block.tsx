@@ -1,6 +1,7 @@
 import type { BlockRotate, BlockType } from "../@types";
 import { CShape, IShape, JShape, VShape } from "../assets/shapes";
-import { randomHarmonizedColor } from "../utils/colors";
+import BlockWrapper from "./BlockWrapper";
+import Bubble from "./Bubble";
 import './style.css';
 
 type BlockProps = {
@@ -8,16 +9,19 @@ type BlockProps = {
     rotate?: undefined,
     position?: undefined,
     rotateBlock?: undefined,
+    winState?: undefined,
     color?: undefined
 } | {
     type: BlockType,
     rotate: BlockRotate,
     position: number,
     color: string,
+    winState: boolean,
     rotateBlock: (n: number) => void
 }
 
-const Block = ({ type, rotate, position, color, rotateBlock }: BlockProps) => {
+const Block = ({ type, rotate, position, winState, color, rotateBlock }: BlockProps) => {
+
     function getShape() {
         switch (type) {
             case "C":
@@ -43,12 +47,21 @@ const Block = ({ type, rotate, position, color, rotateBlock }: BlockProps) => {
         )
     }
     return (
-        <div className='relative w-15 h-15 bg-transparent' onClick={() => rotateBlock(position)}>
-            <div className={` rotate-${rotate}`}>
-                {getShape()}
-                {/* {blockPngs[type] && <img className="select-none" src={blockPngs[type]} />} */}
+        <BlockWrapper>
+            <div className='relative w-15 h-15 bg-transparent' onClick={() => rotateBlock(position)}>
+                <div
+                    className={` rotate-${rotate}`}
+
+                >
+                    {getShape()}
+                </div>
+                {
+                    type === "C" && (
+                        <Bubble winState={winState} />
+                    )
+                }
             </div>
-        </div>
+        </BlockWrapper>
     );
 }
 

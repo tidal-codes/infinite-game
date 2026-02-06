@@ -8,6 +8,7 @@ export default function useBoard(level: Level) {
     const [win, setWin] = useState(false);
 
     useEffect(() => {
+        setWin(false);
         if (level.winState.length) {
             const board = Array.from({ length: 36 }).map((_, i) => {
                 if (!level.initial[i]) {
@@ -17,7 +18,8 @@ export default function useBoard(level: Level) {
                     type: level.initial[i].type,
                     rotate: level.initial[i].rotate,
                     position: level.initial[i].position,
-                    color : randomHarmonizedColor()
+                    color: randomHarmonizedColor(),
+                    id: crypto.randomUUID()
                 } as ProccessedBlock)
 
             });
@@ -28,7 +30,7 @@ export default function useBoard(level: Level) {
     useEffect(() => {
         if (board.length && level.winState.length) {
             const win = checkForWin(board, level.winState)
-            console.log("WIN STATE", win)
+            if (win) setWin(true);
         }
     }, [board])
 
@@ -48,6 +50,7 @@ export default function useBoard(level: Level) {
 
     return {
         board,
+        win,
         rotateBlock
     };
 }
@@ -72,26 +75,6 @@ function checkForWin(blocks: (Block | null)[], winState: Level["winState"]) {
         }
 
         return block.rotate === state.rotate;
-
-        // return block !== null;
-
-        // console.log("------------------------------")
-        // console.log("WIN STATE" , state)
-        // console.log("BLOCK FOR THIS STATE" , block)
-        // console.log("------------------------------")
-
-        return true
-        // if (block.type === "I") {
-        //     if (state.rotate % 2 === 0) {
-        //         if (block.rotate === 0 || block.rotate === 2) return true;
-        //         return false;
-        //     } else {
-        //         if (block.rotate === 1 || block.rotate === 3) return true;
-        //         return false;
-        //     }
-        // }
-
-        // return block.rotate === state.rotate;
     })
 
 }
