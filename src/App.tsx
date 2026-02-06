@@ -18,14 +18,14 @@ const App = () => {
     }
 
     return (
-        <div className="h-screen w-full flex items-center justify-center bg-pink-200">
+        <div className="h-screen w-full flex items-center justify-center bg-[#fce6d2]">
             {board && <Board data={board} rotateBlock={rotateBlock} />}
             <div>
 
                 <button onClick={() => {
 
                     // setInterval(() => {
-                        createNewLevel()
+                    createNewLevel()
                     // }, 300);
 
                 }}>generate new level</button>

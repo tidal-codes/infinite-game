@@ -1,7 +1,8 @@
-import type { Block as BlockType } from "../@types";
+import type { ProccessedBlock } from "../@types";
 import Block from "./Block";
 
-const Board = ({ data, rotateBlock }: { data: (BlockType | null)[], rotateBlock: (n: number) => void }) => {
+const Board = ({ data, rotateBlock }: { data: (ProccessedBlock | null)[], rotateBlock: (n: number) => void }) => {
+
     return (
         <div className="grid grid-cols-6">
             {data.map((block, i) => {
@@ -15,6 +16,7 @@ const Board = ({ data, rotateBlock }: { data: (BlockType | null)[], rotateBlock:
                     type={block.type}
                     rotate={block.rotate}
                     position={block.position}
+                    color={block.color}
                     rotateBlock={rotateBlock}
                 />
             })}

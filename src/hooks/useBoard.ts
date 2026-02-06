@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import type { Block, BlockRotate, Level } from "../@types";
+import type { Block, BlockRotate, Level, ProccessedBlock } from "../@types";
+import { randomHarmonizedColor } from "../utils/colors";
 
 
 export default function useBoard(level: Level) {
-    const [board, setBoard] = useState<(Block | null)[]>([]);
+    const [board, setBoard] = useState<(ProccessedBlock | null)[]>([]);
     const [win, setWin] = useState(false);
 
     useEffect(() => {
@@ -16,7 +17,8 @@ export default function useBoard(level: Level) {
                     type: level.initial[i].type,
                     rotate: level.initial[i].rotate,
                     position: level.initial[i].position,
-                } as Block)
+                    color : randomHarmonizedColor()
+                } as ProccessedBlock)
 
             });
             setBoard(board);
