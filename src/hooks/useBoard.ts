@@ -1,51 +1,47 @@
 import { useEffect, useState } from "react";
-import type { Block, BlockRotate } from "../@types";
+import type { Block, BlockRotate, Level } from "../@types";
 
-type BoardType = {
-    initial: Record<number, Block>;
-    winState: BlockRotate[]
-}
 
-export default function useBoard(level: BoardType) {
-    const [board, setBoard] = useState<Block[]>();
+export default function useBoard(level: Level) {
+    const [board, setBoard] = useState<(Block | null)[]>([]);
     const [win, setWin] = useState(false);
 
     useEffect(() => {
-
+        if (level.winState.length) {
             const board = Array.from({ length: 36 }).map((_, i) => {
                 if (!level.initial[i]) {
-                    return ({
-                        type: "EMPTY",
-                        rotate: 0,
-                        position: i
-                    } as Block)
+                    return null;
                 }
                 return ({
                     type: level.initial[i].type,
                     rotate: level.initial[i].rotate,
                     position: level.initial[i].position,
-                    index: level.initial[i].index
                 } as Block)
 
             });
             setBoard(board);
+        }
     }, [level])
 
-    // useEffect(() => {
-    //     if (!board) return;
-    //     const win = checkForWin(board || [], level.winState)
-    // }, [board, level])
+    useEffect(() => {
+        if (board.length && level.winState.length) {
+            const win = checkForWin(board, level.winState)
+            console.log("WIN STATE", win)
+        }
+    }, [board])
 
     function rotateBlock(position: number) {
-        setBoard(prev => prev ? prev.map(block => {
-            if (block.position === position) {
-                return ({
-                    ...block,
-                    rotate: getNewRotation(block.rotate)
-                })
-            }
-            return block
-        }) : [])
+        setBoard(prev => prev ?
+            prev.map(block => {
+                if (!block) return block
+                if (block.position === position) {
+                    return ({
+                        ...block,
+                        rotate: getNewRotation(block.rotate)
+                    })
+                }
+                return block
+            }) : [])
     }
 
     return {
@@ -59,10 +55,12 @@ function getNewRotation(prevRotate: number): BlockRotate {
     return prevRotate + 1 as BlockRotate
 }
 
-function checkForWin(blocks: Block[], winState: BlockRotate[]) {
-    const isWon = blocks.every((block, index) => {
+function checkForWin(blocks: (Block | null)[], winState: Level["winState"]) {
+    return winState.every(state => {
+        const block = blocks.find(block => block?.position === state.position);
+        if (!block) throw new Error("no blocks were found");
         if (block.type === "I") {
-            if (winState[index] % 2 === 0) {
+            if (state.rotate % 2 === 0) {
                 if (block.rotate === 0 || block.rotate === 2) return true;
                 return false;
             } else {
@@ -70,8 +68,28 @@ function checkForWin(blocks: Block[], winState: BlockRotate[]) {
                 return false;
             }
         }
-        return block.rotate === winState[index]
+
+        return block.rotate === state.rotate;
+
+        // return block !== null;
+
+        // console.log("------------------------------")
+        // console.log("WIN STATE" , state)
+        // console.log("BLOCK FOR THIS STATE" , block)
+        // console.log("------------------------------")
+
+        return true
+        // if (block.type === "I") {
+        //     if (state.rotate % 2 === 0) {
+        //         if (block.rotate === 0 || block.rotate === 2) return true;
+        //         return false;
+        //     } else {
+        //         if (block.rotate === 1 || block.rotate === 3) return true;
+        //         return false;
+        //     }
+        // }
+
+        // return block.rotate === state.rotate;
     })
-    if (isWon) console.log("isWon")
-    return isWon
+
 }

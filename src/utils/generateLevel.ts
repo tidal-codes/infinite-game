@@ -1,18 +1,17 @@
 import type { Block, BlockRotate, BlockType, Corner, Level, Side, SideType } from "../@types";
-import RULES, { NEXT_BLOCK, ROTATES_BASE_ON_PREV_BLOCK2 } from "./rules";
+import RULES, { NEXT_BLOCK, ROTATES_BASE_ON_PREV_BLOCK } from "./rules";
 
 export default function generateLevel(): Level {
-    console.clear()
+    // console.clear()
     const generator = new LevelGenerator(36);
-    let now = performance.now();
     generator.generate();
-    console.log(performance.now() - now)
     const blocks = generator.getBlocks();
+    const winState = generator.getWinState();
 
 
     return {
         initial: blocks,
-        winState: []
+        winState
     };
 }
 
@@ -120,11 +119,15 @@ function availableRotatesOnSides(type: BlockType, position: number): BlockRotate
 }
 function availableRotatesPreviousBase(type: BlockType, previousBlockDetails: Block, position: number) {
     const wichSideIs = getWhichSideIs(previousBlockDetails.position, position, 36);
+    if (!wichSideIs) throw new Error("no side detect")
     let availableRotates;
     if (previousBlockDetails.type === "C") {
-        availableRotates = ROTATES_BASE_ON_PREV_BLOCK2[previousBlockDetails.type][previousBlockDetails.rotate][type]
+        availableRotates =
+            ROTATES_BASE_ON_PREV_BLOCK[previousBlockDetails.type][previousBlockDetails.rotate][type]
     } else {
-        availableRotates = ROTATES_BASE_ON_PREV_BLOCK2[previousBlockDetails.type][previousBlockDetails.rotate][type][wichSideIs]
+        // @ts-ignore
+        availableRotates = ROTATES_BASE_ON_PREV_BLOCK[previousBlockDetails.type][previousBlockDetails.rotate][type][wichSideIs]
+
     }
     return availableRotates
 }
@@ -461,10 +464,29 @@ class LevelGenerator {
     public getBlocks() {
         const blocks: Record<number, Block> = {};
         this.generatedBlocks.forEach(generated => {
-            blocks[generated.block.position] = generated.block
+            blocks[generated.block.position] = {
+                ...generated.block,
+                rotate: getRandomRotate()
+            }
 
         })
         return blocks
+    }
+
+    public getWinState() {
+        const winState: {
+            position: number;
+            rotate: BlockRotate
+        }[] = [];
+
+        this.generatedBlocks.forEach(generated => {
+            winState.push({
+                position: generated.block.position,
+                rotate: generated.block.rotate
+            });
+        })
+
+        return winState;
     }
 
 }

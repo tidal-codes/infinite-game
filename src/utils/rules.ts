@@ -1,4 +1,4 @@
-import type { BlockRotate, BlockType } from "../@types";
+import type { BlockRotate, BlockType, RotateBaseOnPrevBlockType } from "../@types";
 
 const RULES = {
     "TOP-LEFT": {
@@ -142,137 +142,10 @@ export const NEXT_BLOCK = {
     }
 } as const
 
-export const ROTATES_BASE_ON_PREV_BLOCK: Record<Exclude<BlockType, "EMPTY">, Record<BlockRotate, Record<Exclude<BlockType, "EMPTY">, number[]>>> = {
-    "C": {
-        0: {
-            "C": [2],
-            "I": [0, 2],
-            "J": [1, 2],
-            "V": [1, 2, 3],
-        },
-        1: {
-            "C": [3],
-            "I": [1, 3],
-            "J": [2, 3],
-            "V": [0, 2, 3],
-        },
-        2: {
-            "C": [0],
-            "I": [2, 0],
-            "J": [0, 3],
-            "V": [0, 1, 3],
-        },
-        3: {
-            "C": [1],
-            "I": [1, 3],
-            "J": [0, 1],
-            "V": [0, 1, 2],
-        },
-    },
-    "I": {
-        0: {
-            "C": [0],
-            "I": [0],
-            "J": [0, 3],
-            "V": [0, 1, 3],
-        },
-        1: {
-            "C": [3],
-            "I": [1],
-            "J": [2, 3],
-            "V": [0, 2, 3],
-        },
-        2: {
-            "C": [2],
-            "I": [2],
-            "J": [1, 2],
-            "V": [1, 2, 3],
-        },
-        3: {
-            "C": [1],
-            "I": [3],
-            "J": [0, 1],
-            "V": [0, 1, 2],
-        },
-    },
-    "J": {
-        0: {
-            "C": [0],
-            "I": [0],
-            "J": [0],
-            "V": [0],
-        },
-        1: {
-            "C": [0],
-            "I": [0],
-            "J": [0],
-            "V": [0],
-        },
-        2: {
-            "C": [0],
-            "I": [0],
-            "J": [0],
-            "V": [0],
-        },
-        3: {
-            "C": [0],
-            "I": [0],
-            "J": [0],
-            "V": [0],
-        },
-    },
-    "V": {
-        0: {
-            "C": [0],
-            "I": [0],
-            "J": [0],
-            "V": [0],
-        },
-        1: {
-            "C": [0],
-            "I": [0],
-            "J": [0],
-            "V": [0],
-        },
-        2: {
-            "C": [0],
-            "I": [0],
-            "J": [0],
-            "V": [0],
-        },
-        3: {
-            "C": [0],
-            "I": [0],
-            "J": [0],
-            "V": [0],
-        },
-    },
-}
-
 export default RULES;
 
 
-
-type BlockTypes = "C" | "J" | "I" | "V"
-type Ysides = "TOP" | "BOTTOM";
-type Xsides = "LEFT" | "RIGHT"
-
-
-type rbo = {
-    "C": Record<BlockRotate, Record<BlockTypes, number[]>>
-    "J": | Record<0, Record<BlockTypes, Record<"TOP" | "RIGHT", number[]>>>
-    | Record<1, Record<BlockTypes, Record<"BOTTOM" | "RIGHT", number[]>>>
-    | Record<2, Record<BlockTypes, Record<"BOTTOM" | "LEFT", number[]>>>
-    | Record<3, Record<BlockTypes, Record<"TOP" | "LEFT", number[]>>>
-    "I": Record<0 | 2, Record<BlockTypes, Record<Ysides, number[]>>> | Record<1 | 3, Record<BlockTypes, Record<Xsides, number[]>>>
-    "V": | Record<0, Record<BlockTypes, Record<"TOP" | "RIGHT" | "LEFT", number[]>>>
-    | Record<1, Record<BlockTypes, Record<"TOP" | "BOTTOM" | "RIGHT", number[]>>>
-    | Record<2, Record<BlockTypes, Record<"BOTTOM" | "LEFT" | "RIGHT", number[]>>>
-    | Record<3, Record<BlockTypes, Record<"TOP" | "BOTTOM" | "LEFT", number[]>>>
-}
-
-
-export const ROTATES_BASE_ON_PREV_BLOCK2: rbo = {
+export const ROTATES_BASE_ON_PREV_BLOCK = {
     "C": {
         0: {
             "C": [2],
@@ -311,11 +184,11 @@ export const ROTATES_BASE_ON_PREV_BLOCK2: rbo = {
             },
             "J": {
                 "BOTTOM": [0, 3],
-                "TOP": [1,2]
+                "TOP": [1, 2]
             },
             "V": {
-                "BOTTOM": [0,1,3],
-                "TOP": [1,2,3]
+                "BOTTOM": [0, 1, 3],
+                "TOP": [1, 2, 3]
             },
         },
         1: {
@@ -538,4 +411,4 @@ export const ROTATES_BASE_ON_PREV_BLOCK2: rbo = {
             },
         },
     }
-}
+} as const satisfies RotateBaseOnPrevBlockType;

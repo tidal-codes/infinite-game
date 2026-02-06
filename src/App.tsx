@@ -26,7 +26,7 @@ const App = () => {
 
                     // setInterval(() => {
                         createNewLevel()
-                    // }, 500);
+                    // }, 300);
 
                 }}>generate new level</button>
             </div>

@@ -1,10 +1,16 @@
 import type { Block as BlockType } from "../@types";
 import Block from "./Block";
 
-const Board = ({ data, rotateBlock }: { data: BlockType[], rotateBlock: (n: number) => void }) => {
+const Board = ({ data, rotateBlock }: { data: (BlockType | null)[], rotateBlock: (n: number) => void }) => {
     return (
-        <div className="grid grid-cols-6 border">
+        <div className="grid grid-cols-6">
             {data.map((block, i) => {
+                if (!block) return (
+                    <Block
+                        key={i}
+                        type="EMPTY"
+                    />
+                )
                 return <Block key={i}
                     type={block.type}
                     rotate={block.rotate}
