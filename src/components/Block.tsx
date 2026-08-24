@@ -1,68 +1,63 @@
-import type { BlockRotate, BlockType } from "../@types";
+import { memo, useEffect, useRef, useState } from "react";
+import { motion } from "motion/react";
+import type { ProccessedBlock } from "../@types";
 import { CShape, IShape, JShape, VShape } from "../assets/shapes";
 import BlockWrapper from "./BlockWrapper";
 import Bubble from "./Bubble";
-import './style.css';
+import { useGameState } from "./GameStateProvider";
 
-type BlockProps = {
-    type: "EMPTY",
-    rotate?: undefined,
-    position?: undefined,
-    rotateBlock?: undefined,
-    winState?: undefined,
-    color?: undefined
-} | {
-    type: BlockType,
-    rotate: BlockRotate,
-    position: number,
-    color: string,
-    winState: boolean,
-    rotateBlock: (n: number) => void
+interface props {
+  block: ProccessedBlock;
+  onRotate: (position: number) => void;
 }
 
-const Block = ({ type, rotate, position, winState, color, rotateBlock }: BlockProps) => {
+const Block = ({ block, onRotate }: props) => {
+  const { color, position, rotate, type } = block;
+  const { win } = useGameState();
 
-    function getShape() {
-        switch (type) {
-            case "C":
-                return <CShape color={color} />;
-            case "I":
-                return <IShape color={color} />;
-            case "J":
-                return <JShape color={color} />;
-            case "V":
-                return <VShape color={color} />
-            default:
-                throw new Error("wrong type");
-        }
+  const [angle, setAngle] = useState(rotate * 90);
+  const prevRotateRef = useRef(rotate);
+
+  useEffect(() => {
+    const prev = prevRotateRef.current;
+    if (prev === rotate) return;
+
+    const diff = (rotate - prev + 4) % 4;
+    setAngle((prevAngle) => prevAngle + (diff === 3 ? -90 : diff * 90));
+    prevRotateRef.current = rotate;
+  }, [rotate]);
+
+  function getShape() {
+    switch (type) {
+      case "C":
+        return <CShape color={color} />;
+      case "I":
+        return <IShape color={color} />;
+      case "J":
+        return <JShape color={color} />;
+      case "V":
+        return <VShape color={color} />;
     }
+  }
 
+  return (
+    <BlockWrapper>
+      <div
+        className="relative w-15 h-15 bg-transparent"
+        onClick={() => {
+          !win && onRotate(position);
+        }}
+      >
+        <motion.div
+          animate={{ rotate: angle }}
+          transition={{ type: "tween", duration: 0.2, ease: "easeInOut" }}
+        >
+          {getShape()}
+        </motion.div>
+        {type === "C" && <Bubble win={win} />}
+      </div>
+    </BlockWrapper>
+  );
+};
 
-    if (type === "EMPTY") {
-        return (
-            <div className='relative w-15 h-15 bg-transparent'>
-                <div className={` rotate-${rotate} w-full h-full`}>
-                </div>
-            </div>
-        )
-    }
-    return (
-        <BlockWrapper>
-            <div className='relative w-15 h-15 bg-transparent' onClick={() => rotateBlock(position)}>
-                <div
-                    className={` rotate-${rotate}`}
-
-                >
-                    {getShape()}
-                </div>
-                {
-                    type === "C" && (
-                        <Bubble winState={winState} />
-                    )
-                }
-            </div>
-        </BlockWrapper>
-    );
-}
-
-export default Block;
+export default memo(Block);

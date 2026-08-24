@@ -1,28 +1,25 @@
 import type { ProccessedBlock } from "../@types";
 import Block from "./Block";
+import EmptyBlock from "./EmptyBlock";
 
-const Board = ({ data, winState, rotateBlock }: { data: (ProccessedBlock | null)[], winState: boolean, rotateBlock: (n: number) => void }) => {
-    return (
-        <div className="grid grid-cols-6">
-            {data.map((block, i) => {
-                if (!block) return (
-                    <Block
-                        key={i}
-                        type="EMPTY"
-                    />
-                )
-                return <Block
-                    key={block.id}
-                    type={block.type}
-                    winState={winState}
-                    rotate={block.rotate}
-                    position={block.position}
-                    color={block.color}
-                    rotateBlock={rotateBlock}
-                />
-            })}
-        </div>
-    );
+interface Props {
+  blocks: Map<number, ProccessedBlock>;
+  onRotate: (position: number) => void;
 }
+
+const Board = ({ blocks, onRotate }: Props) => {
+
+  return (
+    <div className="grid grid-cols-6">
+      {Array.from({ length: 36 }).map((_, i) => {
+        const block = blocks.get(i);
+        if (!block) {
+          return <EmptyBlock key={i} />;
+        }
+        return <Block key={block.id} block={block} onRotate={onRotate} />;
+      })}
+    </div>
+  );
+};
 
 export default Board;

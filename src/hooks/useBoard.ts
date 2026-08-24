@@ -1,80 +1,114 @@
-import { useEffect, useState } from "react";
-import type { Block, BlockRotate, Level, ProccessedBlock } from "../@types";
+import { useEffect, useMemo, useState } from "react";
+import type {
+    BlockRotate,
+    Level,
+    ProccessedBlock,
+} from "../@types";
 import { randomHarmonizedColor } from "../utils/colors";
+import useSfx from "./useSfx";
 
 
 export default function useBoard(level: Level) {
-    const [board, setBoard] = useState<(ProccessedBlock | null)[]>([]);
-    const [win, setWin] = useState(false);
+    const [blocksMap, setBlocksMap] = useState<Map<number, ProccessedBlock>>(
+        () => createBoard(level)
+    );
+    const { play } = useSfx();
 
     useEffect(() => {
-        setWin(false);
-        if (level.winState.length) {
-            const board = Array.from({ length: 36 }).map((_, i) => {
-                if (!level.initial[i]) {
-                    return null;
-                }
-                return ({
-                    type: level.initial[i].type,
-                    rotate: level.initial[i].rotate,
-                    position: level.initial[i].position,
-                    color: randomHarmonizedColor(),
-                    id: crypto.randomUUID()
-                } as ProccessedBlock)
+        setBlocksMap(createBoard(level));
+    }, [level]);
 
-            });
-            setBoard(board);
-        }
-    }, [level])
-
-    useEffect(() => {
-        if (board.length && level.winState.length) {
-            const win = checkForWin(board, level.winState)
-            if (win) setWin(true);
-        }
-    }, [board])
+    const win = useMemo(() => {
+        return checkForWin(blocksMap, level.winState);
+    }, [blocksMap, level.winState]);
 
     function rotateBlock(position: number) {
-        setBoard(prev => prev ?
-            prev.map(block => {
-                if (!block) return block
-                if (block.position === position) {
-                    return ({
-                        ...block,
-                        rotate: getNewRotation(block.rotate)
-                    })
-                }
-                return block
-            }) : [])
+        setBlocksMap(prevBoard => {
+            const block = prevBoard.get(position);
+
+            if (!block) {
+                return prevBoard;
+            }
+
+            const nextBoard = new Map(prevBoard);
+
+            nextBoard.set(position, {
+                ...block,
+                rotate: getNextRotation(block.rotate),
+            });
+
+            return nextBoard;
+        });
+        play("pop");
+    }
+
+    function getBlock(position: number) {
+        return blocksMap.get(position) ?? null;
+    }
+
+    function getBlocks() {
+        return Array.from(blocksMap.values());
     }
 
     return {
-        board,
+        blocksMap,
         win,
-        rotateBlock
+        rotateBlock,
+        getBlock,
+        getBlocks,
     };
 }
 
-function getNewRotation(prevRotate: number): BlockRotate {
-    if (prevRotate + 1 > 3) return 0;
-    return prevRotate + 1 as BlockRotate
-}
+function createBoard(level: Level): Map<number, ProccessedBlock> {
+    const blocksMap = new Map<number, ProccessedBlock>();
 
-function checkForWin(blocks: (Block | null)[], winState: Level["winState"]) {
-    return winState.every(state => {
-        const block = blocks.find(block => block?.position === state.position);
-        if (!block) throw new Error("no blocks were found");
-        if (block.type === "I") {
-            if (state.rotate % 2 === 0) {
-                if (block.rotate === 0 || block.rotate === 2) return true;
-                return false;
-            } else {
-                if (block.rotate === 1 || block.rotate === 3) return true;
-                return false;
-            }
+    for (const block of Object.values(level.initial)) {
+        if (blocksMap.has(block.position)) {
+            console.error(`Duplicate block position detected: ${block.position}`);
+            break;
         }
 
-        return block.rotate === state.rotate;
-    })
+        blocksMap.set(block.position, {
+            ...block,
+            id: crypto.randomUUID(),
+            color: randomHarmonizedColor(),
+        });
+    }
 
+    return blocksMap;
+}
+
+function getNextRotation(rotation: BlockRotate): BlockRotate {
+    return ((rotation + 1) % 4) as BlockRotate;
+}
+
+function checkForWin(
+    blocksMap: Map<number, ProccessedBlock>,
+    winState: Level["winState"]
+): boolean {
+    if (!winState.length) {
+        return false;
+    }
+
+    return winState.every(state => {
+        const block = blocksMap.get(state.position);
+
+        if (!block) {
+            return false;
+        }
+
+        return isRotationMatch(block.type, block.rotate, state.rotate);
+    });
+}
+
+function isRotationMatch(
+    blockType: ProccessedBlock["type"],
+    blockRotation: BlockRotate,
+    targetRotation: BlockRotate
+): boolean {
+    if (blockType !== "I") {
+        return blockRotation === targetRotation;
+    }
+
+    return blockRotation % 2 === targetRotation % 2;
 }

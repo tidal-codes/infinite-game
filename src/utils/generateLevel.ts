@@ -1,494 +1,432 @@
-import type { Block, BlockRotate, BlockType, Corner, Level, Side, SideType } from "../@types";
+import type { Block, BlockRotate, BlockType, Corner, CornerType, Level, Side, SideType } from "../@types";
 import RULES, { NEXT_BLOCK, ROTATES_BASE_ON_PREV_BLOCK } from "./rules";
 
-export default function generateLevel(): Level {
-    // console.clear()
-    const generator = new LevelGenerator(36);
-    generator.generate();
-    const blocks = generator.getBlocks();
-    const winState = generator.getWinState();
+// ============================================================================
+// Constants
+// ============================================================================
+
+/** Total number of cells on the board. Must be a perfect square. */
+const GRID_SIZE = 36;
+/** Side length of the board (e.g. 6 for a 6x6 grid). Computed once. */
+const GRID_DIMENSION = Math.sqrt(GRID_SIZE);
+
+/** Below this many empty cells left, stop starting new islands. */
+const MIN_POSITIONS_FOR_NEW_ISLAND = 15;
+
+/** Attempt budgets for randomized placement search before giving up. */
+const MAX_PLACEMENT_ATTEMPTS = 200;
+const MAX_COLLISION_ATTEMPTS = 600;
+
+const ALL_ROTATES: readonly BlockRotate[] = [0, 1, 2, 3];
 
 
+const BLOCK_TYPE_WEIGHTS: readonly [BlockType, number][] = [
+    ["I", 0.25],
+    ["J", 0.35],
+    ["V", 0.35],
+    ["C", 0.05],
+];
+
+// ============================================================================
+// Geometry helpers 
+// ============================================================================
+
+function getCorners(): Record<CornerType, Corner> {
     return {
-        initial: blocks,
-        winState
+        "TOP-LEFT": { type: "TOP-LEFT", position: 0 },
+        "TOP-RIGHT": { type: "TOP-RIGHT", position: GRID_DIMENSION - 1 },
+        "BOTTOM-LEFT": { type: "BOTTOM-LEFT", position: GRID_SIZE - GRID_DIMENSION },
+        "BOTTOM-RIGHT": { type: "BOTTOM-RIGHT", position: GRID_SIZE - 1 },
     };
 }
 
+function getSideWalls(): readonly Side[] {
+    const corners = getCorners();
+    const sides: Side[] = [];
+
+    for (let pos = corners["TOP-LEFT"].position + 1; pos <= corners["TOP-RIGHT"].position - 1; pos++) {
+        sides.push({ type: "TOP", position: pos });
+    }
+    for (let pos = corners["BOTTOM-LEFT"].position + 1; pos <= corners["BOTTOM-RIGHT"].position - 1; pos++) {
+        sides.push({ type: "BOTTOM", position: pos });
+    }
+    for (let pos = corners["TOP-LEFT"].position + GRID_DIMENSION; pos < corners["BOTTOM-LEFT"].position; pos += GRID_DIMENSION) {
+        sides.push({ type: "LEFT", position: pos });
+    }
+    for (let pos = corners["TOP-RIGHT"].position + GRID_DIMENSION; pos < corners["BOTTOM-RIGHT"].position; pos += GRID_DIMENSION) {
+        sides.push({ type: "RIGHT", position: pos });
+    }
+
+    return sides;
+}
+
+function getWhichSideIs(otherPosition: number, currentPosition: number): SideType | undefined {
+    const currentRow = Math.floor(currentPosition / GRID_DIMENSION);
+    const otherRow = Math.floor(otherPosition / GRID_DIMENSION);
+    const sameRow = currentRow === otherRow;
+
+    if (sameRow && currentPosition - 1 === otherPosition) return "RIGHT";
+    if (sameRow && currentPosition + 1 === otherPosition) return "LEFT";
+    if (currentPosition + GRID_DIMENSION === otherPosition) return "TOP";
+    if (currentPosition - GRID_DIMENSION === otherPosition) return "BOTTOM";
+    return undefined;
+}
+
+function isValidGridRoute(fromPosition: number, route: number): boolean {
+    if (route < 0 || route >= GRID_SIZE) return false;
+
+    const columnDelta = route - fromPosition;
+    const rowDelta = Math.floor(route / GRID_DIMENSION) - Math.floor(fromPosition / GRID_DIMENSION);
+
+    if (Math.abs(columnDelta) === 1) return rowDelta === 0;
+    if (Math.abs(columnDelta) === GRID_DIMENSION) return true;
+    return false;
+}
+
+
+function getBlockRoutes(block: Block, excludePositions: readonly number[] = []): number[] {
+    const routes = NEXT_BLOCK[block.type][block.rotate](block.position, GRID_DIMENSION);
+    if (excludePositions.length === 0) return [...routes];
+    return routes.filter(position => !excludePositions.includes(position));
+}
+
+// ============================================================================
+// Randomization helpers 
+// ============================================================================
 
 function getRandomBlockType(): BlockType {
-    const num = Number(Math.random().toFixed(2));
-    let type: BlockType = "J";
-    if (num <= 0.25) {
-        type = "I"
-    } else if (num <= 0.50 && num >= 0.25) {
-        type = "J"
-    } else if (num <= 0.85 && num >= 0.50) {
-        type = "V"
-    } else if (num <= 1 && num >= 0.95) {
-        type = "C"
+    const roll = Math.random();
+    let cumulative = 0;
+    for (const [type, weight] of BLOCK_TYPE_WEIGHTS) {
+        cumulative += weight;
+        if (roll < cumulative) return type;
     }
-    return type
+    // Unreachable given weights sum to 1; keeps the return type sound.
+    return BLOCK_TYPE_WEIGHTS[BLOCK_TYPE_WEIGHTS.length - 1][0];
 }
-function getRandomPosition(availablePositions: number[]): number {
+
+function getRandomPosition(availablePositions: readonly number[]): number {
     const index = Math.floor(Math.random() * availablePositions.length);
     return availablePositions[index];
 }
-function getCorners(totalBlocks: number): Corner[] {
-    if (Math.sqrt(totalBlocks) % 1 !== 0) throw Error('error');
-    const sqrt = Math.sqrt(totalBlocks);
-    return [
-        { type: "TOP-LEFT", position: 0 },
-        { type: "TOP-RIGHT", position: sqrt - 1 },
-        { type: "BOTTOM-LEFT", position: totalBlocks - sqrt },
-        { type: "BOTTOM-RIGHT", position: totalBlocks - 1 }
-    ];
+
+
+function getRandomRotate(): BlockRotate {
+    return Math.floor(Math.random() * 4) as BlockRotate;
 }
-function getSideWalls(totalBlocks: number): Side[] {
-    const corners = getCorners(totalBlocks);
-    const sqrt = Math.sqrt(totalBlocks);
-    const SIDES: Side[] = [];
-    //TOP SIDE
-    for (let i = corners[0].position + 1; i <= corners[1].position - 1; i++) {
-        SIDES.push({
-            type: "TOP",
-            position: i
-        })
-    }
-    //BOTTOM SIDE
-    for (let i = corners[2].position + 1; i <= corners[3].position - 1; i++) {
-        SIDES.push({
-            type: "BOTTOM",
-            position: i
-        })
-    }
-    //LEFT SIDE
-    for (let i = corners[0].position + sqrt; i < corners[2].position; i += sqrt) {
-        SIDES.push({
-            type: "LEFT",
-            position: i
-        })
-    }
-    //RIGHT SIDE
-    for (let i = corners[1].position + sqrt; i < corners[3].position; i += sqrt) {
-        SIDES.push({
-            type: "RIGHT",
-            position: i
-        })
+
+function getRotate(availableRotates: BlockRotate[] | null): BlockRotate | null {
+    if (!availableRotates?.length) return null;
+    return availableRotates[Math.floor(Math.random() * availableRotates.length)];
+}
+
+// ============================================================================
+// Rule-checking helpers (pure)
+// ============================================================================
+
+function availableRotatesOnSides(type: BlockType, position: number): BlockRotate[] | null {
+    const wallsAndCorners = [...Object.values(getCorners()), ...getSideWalls()];
+    const matchedWall = wallsAndCorners.find(wall => wall.position === position);
+    if (!matchedWall) return null;
+
+    const allowedRotates = RULES[matchedWall.type][type].rotates;
+    return [...allowedRotates];
+}
+
+
+function availableRotatesPreviousBase(
+    type: BlockType,
+    previousBlockDetails: Block,
+    position: number
+): BlockRotate[] {
+    const sideOfPrevBlock = getWhichSideIs(previousBlockDetails.position, position);
+    if (!sideOfPrevBlock) return [];
+
+    const rulesForPrevBlock = ROTATES_BASE_ON_PREV_BLOCK[previousBlockDetails.type][previousBlockDetails.rotate];
+
+    if (previousBlockDetails.type === "C") {
+        // C has no directional variants — keyed directly by candidate type.
+        return [...(rulesForPrevBlock as Record<BlockType, readonly BlockRotate[]>)[type]];
     }
 
-    return SIDES;
+    const rulesForSide = (
+        rulesForPrevBlock as Record<BlockType, Partial<Record<SideType, readonly BlockRotate[]>>>
+    )[type][sideOfPrevBlock];
+    return rulesForSide ? [...rulesForSide] : [];
 }
 
 interface CheckForRulesProps {
-    type: BlockType
-    previousBlockDetails?: Block
-    position: number,
+    type: BlockType;
+    position: number;
+    previousBlockDetails?: Block;
 }
 
-function checkForRules({ position, type, previousBlockDetails }: CheckForRulesProps) {
-    const availableRotates: BlockRotate[] = mergeArrays(
-        availableRotatesOnSides(type, position),
-        previousBlockDetails ? availableRotatesPreviousBase(type, previousBlockDetails, position) : []
-    )
-    return availableRotates
 
+function mergeArrays(
+    wallConstraint: BlockRotate[] | null,
+    prevBlockConstraint: BlockRotate[] | null
+): BlockRotate[] {
+    if (wallConstraint === null && prevBlockConstraint === null) return [...ALL_ROTATES];
+    if (wallConstraint === null) return prevBlockConstraint!;
+    if (prevBlockConstraint === null) return wallConstraint;
+    return wallConstraint.filter(rotate => prevBlockConstraint.includes(rotate));
 }
-function mergeArrays(primaryArray: BlockRotate[] | null, checkArray: BlockRotate[]) {
-    if (!checkArray) throw new Error('merge error - checkArray array not defined');
-    if (primaryArray) {
-        if (primaryArray.length && checkArray.length) {
-            return primaryArray.filter(number => checkArray.includes(number))
-        } else {
-            return primaryArray;
-        }
-    } else {
-        return checkArray;
-    }
-}
-function mergeCollisionArrays(firstBlockAvailableRotates: BlockRotate[], secondBlockAvailableRoutes: BlockRotate[]) {
-    if (!firstBlockAvailableRotates.length || !secondBlockAvailableRoutes.length) return [] as BlockRotate[];
-    return firstBlockAvailableRotates.filter(rotate => secondBlockAvailableRoutes.includes(rotate))
-}
-function availableRotatesOnSides(type: BlockType, position: number): BlockRotate[] | null {
-    const sides = [...getCorners(36), ...getSideWalls(36)]
-    const block = sides.find(block => block.position === position);
-    if (!block) return null;
-    const excludedRotates = RULES[block.type][type].rotates
-    return [...excludedRotates]
-}
-function availableRotatesPreviousBase(type: BlockType, previousBlockDetails: Block, position: number) {
-    const wichSideIs = getWhichSideIs(previousBlockDetails.position, position, 36);
-    if (!wichSideIs) throw new Error("no side detect")
-    let availableRotates;
-    if (previousBlockDetails.type === "C") {
-        availableRotates =
-            ROTATES_BASE_ON_PREV_BLOCK[previousBlockDetails.type][previousBlockDetails.rotate][type]
-    } else {
-        // @ts-ignore
-        availableRotates = ROTATES_BASE_ON_PREV_BLOCK[previousBlockDetails.type][previousBlockDetails.rotate][type][wichSideIs]
 
-    }
-    return availableRotates
+function checkForRules({ position, type, previousBlockDetails }: CheckForRulesProps): BlockRotate[] {
+    const wallConstraint = availableRotatesOnSides(type, position);
+    const prevBlockConstraint = previousBlockDetails
+        ? availableRotatesPreviousBase(type, previousBlockDetails, position)
+        : null;
+    return mergeArrays(wallConstraint, prevBlockConstraint);
 }
-function getRotate(availableRotates: BlockRotate[] | null) {
-    if (!availableRotates?.length) {
-        return null;
-    }
-    const randomlySelectedRotate = availableRotates[Math.floor(Math.random() * availableRotates.length)]
-    return randomlySelectedRotate;
+
+
+function mergeCollisionArrays(a: BlockRotate[], b: BlockRotate[]): BlockRotate[] {
+    if (a.length === 0 || b.length === 0) return [];
+    return a.filter(rotate => b.includes(rotate));
 }
-function getWhichSideIs(prevBlockPosition: number, currentBlockPosition: number, grid: number): SideType | undefined {
-    if (currentBlockPosition - 1 === prevBlockPosition) return "RIGHT";
-    if (currentBlockPosition + 1 === prevBlockPosition) return "LEFT";
-    if (currentBlockPosition + Math.sqrt(grid) === prevBlockPosition) return "TOP";
-    if (currentBlockPosition - Math.sqrt(grid) === prevBlockPosition) return "BOTTOM";
-}
-function getRandomRotate(): BlockRotate {
-    return Math.round(Math.random() * 3) as BlockRotate;
-}
-function getBlockRoutes(block: Block, prevBlockPosition: number | null, grid: number) {
-    const routes = NEXT_BLOCK[block.type][block.rotate](block.position, Math.sqrt(grid));
-    if (prevBlockPosition !== null) {
-        return routes.filter(position => position !== prevBlockPosition);
-    }
-    return routes;
-}
+
+// ============================================================================
+// Placement search 
+// candidate Block or undefined; never mutate anything)
+// ============================================================================
 
 interface GeneratedBlock {
     block: Block;
-    routes: number[]
+    routes: number[];
 }
 
-class LevelGenerator {
-    private generatedBlocks: GeneratedBlock[] = [];
-    constructor(private grid: number) { }
+function isPlaceable(
+    candidate: Block,
+    excludePositions: readonly number[],
+    cells: ReadonlyMap<number, GeneratedBlock>
+): boolean {
+    const routes = getBlockRoutes(candidate, excludePositions);
+    return routes.every(route => isValidGridRoute(candidate.position, route) && !cells.has(route));
+}
 
-    private generateFirstBlock() {
-        let position = null;
-        const type = "C";
-        let rotate = null;
 
-        let isPlaceable = false;
-        while (!isPlaceable) {
-            position = getRandomPosition(this.getAvailablePositions());
-            rotate = getRotate(checkForRules({ position, type }));
-            if (typeof rotate !== "number") {
-                rotate = getRandomRotate();
+function findFirstBlockPlacement(
+    availablePositions: readonly number[],
+    cells: ReadonlyMap<number, GeneratedBlock>
+): Block | undefined {
+    const type: BlockType = "C";
+
+    for (let attempt = 0; attempt < MAX_PLACEMENT_ATTEMPTS; attempt++) {
+        const position = getRandomPosition(availablePositions);
+        const rotate = getRotate(checkForRules({ position, type }));
+        if (rotate === null) continue;
+
+        const candidate: Block = { type, rotate, position };
+        if (isPlaceable(candidate, [], cells)) return candidate;
+    }
+
+    return undefined;
+}
+
+
+function findNextBlockPlacement(
+    workPosition: number,
+    prevBlock: Block,
+    cells: ReadonlyMap<number, GeneratedBlock>
+): Block | undefined {
+    for (let attempt = 0; attempt < MAX_PLACEMENT_ATTEMPTS; attempt++) {
+        const type = getRandomBlockType();
+        const rotate = getRotate(checkForRules({ position: workPosition, type, previousBlockDetails: prevBlock }));
+        if (rotate === null) continue;
+
+        const candidate: Block = { type, rotate, position: workPosition };
+        if (isPlaceable(candidate, [prevBlock.position], cells)) return candidate;
+    }
+
+    return undefined;
+}
+
+interface Collision {
+    position: number;
+
+    blocks: Block[];
+}
+
+function findCollisions(
+    newBlock: Block,
+    newBlockRoutes: readonly number[],
+    cells: ReadonlyMap<number, GeneratedBlock>
+): Collision[] {
+    const collisions: Collision[] = [];
+
+    for (const route of newBlockRoutes) {
+        const collidingBlocks: Block[] = [];
+        for (const cell of cells.values()) {
+            if (cell.routes.includes(route)) collidingBlocks.push(cell.block);
+        }
+        if (collidingBlocks.length > 0) {
+            collisions.push({ position: route, blocks: [newBlock, ...collidingBlocks] });
+        }
+    }
+
+    return collisions;
+}
+
+function isCollisionBlockPlaceable(
+    candidate: Block,
+    connectingBlocks: readonly Block[],
+    cells: ReadonlyMap<number, GeneratedBlock>
+): boolean {
+    const connectingPositions = connectingBlocks.map(b => b.position);
+    return isPlaceable(candidate, connectingPositions, cells);
+}
+
+function findCollisionBlockPlacement(
+    position: number,
+    connectingBlocks: readonly Block[],
+    cells: ReadonlyMap<number, GeneratedBlock>
+): Block | undefined {
+    for (let attempt = 0; attempt < MAX_COLLISION_ATTEMPTS; attempt++) {
+        const type = getRandomBlockType();
+
+        const allowedRotates = connectingBlocks
+            .map(prevBlock => checkForRules({ position, type, previousBlockDetails: prevBlock }))
+            .reduce((intersection, rotates) => mergeCollisionArrays(intersection, rotates));
+
+        const rotate = getRotate(allowedRotates);
+        if (rotate === null) continue;
+
+        const candidate: Block = { type, rotate, position };
+        if (isCollisionBlockPlaceable(candidate, connectingBlocks, cells)) return candidate;
+    }
+
+    return undefined;
+}
+
+// ============================================================================
+// LevelGenerator. Orchestrates the pure functions
+// above against a Map<position, GeneratedBlock> and produces a Level.
+// ============================================================================
+
+export default class LevelGenerator {
+
+    private readonly cells = new Map<number, GeneratedBlock>();
+
+    public generate(): Level {
+        while (this.getAvailablePositions().length > MIN_POSITIONS_FOR_NEW_ISLAND) {
+            this.growNewIsland();
+        }
+        return this.toLevel();
+    }
+
+    // ---- Orchestration ----
+
+    private growNewIsland(): void {
+        const firstBlock = findFirstBlockPlacement(this.getAvailablePositions(), this.cells);
+        if (!firstBlock) return; // couldn't find a valid start this round; outer loop will retry
+
+        this.placeBlockWithCollisionResolution(firstBlock, []);
+
+        while (this.hasOpenRoutes()) {
+            const active = this.findLastBlockWithOpenRoute();
+            if (!active) break;
+
+            const workPosition = active.routes[active.routes.length - 1];
+            if (this.isPositionFilled(workPosition)) {
+                // Defensive: shouldn't happen since filled positions are
+                // pruned from routes by removeRoutes()
+                this.removeRoutes([workPosition]);
+                continue;
             }
 
-            if (this.isPlaceable({
-                position,
-                rotate,
-                type
-            }, null)) {
-                isPlaceable = true;
+            const newBlock = findNextBlockPlacement(workPosition, active.block, this.cells);
+            if (!newBlock) break; // this island stops growing here
+
+            this.placeBlockWithCollisionResolution(newBlock, [active.block]);
+        }
+    }
+
+    private placeBlockWithCollisionResolution(block: Block, connectedTo: readonly Block[]): void {
+        interface PendingPlacement {
+            block: Block;
+            connectedTo: readonly Block[];
+        }
+
+        const queue: PendingPlacement[] = [{ block, connectedTo }];
+        const resolved: PendingPlacement[] = [];
+
+        while (queue.length > 0) {
+            const current = queue.shift()!;
+            resolved.push(current);
+
+            const excludePositions = current.connectedTo.map(b => b.position);
+            const openRoutes = getBlockRoutes(current.block, excludePositions);
+            const collisions = findCollisions(current.block, openRoutes, this.cells);
+
+            for (const collision of collisions) {
+                if (this.cells.has(collision.position)) continue; // already filled somehow — skip defensively
+
+                const collisionBlock = findCollisionBlockPlacement(collision.position, collision.blocks, this.cells);
+                if (!collisionBlock) continue; // this collision is unresolved; others still proceed
+
+                queue.push({ block: collisionBlock, connectedTo: collision.blocks });
             }
         }
-        this.addNewBlock({
-            type,
-            rotate: rotate!,
-            position: position!
-        }, null);
+
+        for (const placement of resolved) {
+            this.addBlock(placement.block, placement.connectedTo.map(b => b.position));
+        }
+        this.removeRoutes(resolved.map(p => p.block.position));
     }
+
+    private addBlock(block: Block, excludePositions: readonly number[]): void {
+        this.cells.set(block.position, { block, routes: getBlockRoutes(block, excludePositions) });
+    }
+
+    // ---- State-access helpers ----
 
     private getAvailablePositions(): number[] {
-        const allPositions = Array.from({ length: this.grid }, (_, i) => i);
-        return allPositions.filter(position => this.generatedBlocks.every(generated => generated.block.position !== position))
+        const available: number[] = [];
+        for (let position = 0; position < GRID_SIZE; position++) {
+            if (!this.cells.has(position)) available.push(position);
+        }
+        return available;
     }
 
-    private generateNewBlock(): Block | undefined {
-        const lastActive = this.getLastActiveBlockIndex();
-        if (lastActive === -1) return;
-        const prevBlock = this.generatedBlocks[lastActive].block;
+    private isPositionFilled(position: number): boolean {
+        return this.cells.has(position);
+    }
 
-        const workPosition = this.getLastActiveRoute();
-
-        if (typeof workPosition !== "number" || !prevBlock || this.isBlockFilled(workPosition)) return;
-
-        let blockType: BlockType | null = null;
-        let blockRotate: BlockRotate | null = null;
-        let isPlaceable = false;
-
-        let i = 0;
-        while (!isPlaceable) {
-            if (i >= 200) {
-                console.log("IT CAUSED INFINIT LOOP - GENERATE NEW BLOCK LOOP")
-                break;
-            }
-            i++;
-            blockType = getRandomBlockType();
-            blockRotate = getRotate(checkForRules({
-                position: workPosition,
-                type: blockType,
-                previousBlockDetails: prevBlock
-            }))
-
-            if (typeof blockRotate === "number") {
-                isPlaceable = this.isPlaceable({
-                    position: workPosition,
-                    rotate: blockRotate,
-                    type: blockType
-                }, prevBlock.position)
-
-            }
-        }
-
-        if (blockType === null || blockRotate === null) return;
-
-        return {
-            type: blockType,
-            rotate: blockRotate,
-            position: workPosition
+    private removeRoutes(positions: readonly number[]): void {
+        if (positions.length === 0) return;
+        const toRemove = new Set(positions);
+        for (const cell of this.cells.values()) {
+            cell.routes = cell.routes.filter(route => !toRemove.has(route));
         }
     }
 
-    private addNewBlock(block: Block, prevBlockPosition: number | null) {
-        this.generatedBlocks = [
-            ...this.generatedBlocks,
-            {
-                block,
-                routes: getBlockRoutes(block, prevBlockPosition, this.grid)
-            }
-        ]
-    }
-
-    private getLastActiveRoute() {
-        let lastActiveBlockIndex = this.getLastActiveBlockIndex();
-        if (lastActiveBlockIndex === -1) return undefined;
-        // return this.generatedBlocks[lastActiveRouteIndex].routes.pop()
-        const last = this.generatedBlocks[lastActiveBlockIndex];
-        const lastRoute = last.routes[last.routes.length - 1];
-        return lastRoute
-
-        // const lastActiveBlock = this.generatedBlocks[lastActiveBlockIndex];
-        // this.generatedBlocks = this.generatedBlocks.map((generate, i) => {
-        //     if (i === lastActiveBlockIndex) {
-        //         return {
-        //             ...generate,
-        //             routes: generate.routes.slice(0, -1)
-        //         }
-        //     }
-        //     return generate;
-        // })
-        // return lastActiveBlock.routes[lastActiveBlock.routes.length - 1];
-    }
-    //     return null
-    // }
-
-    private getLastActiveBlockIndex() {
-
-        for (let i = this.generatedBlocks.length - 1; i >= 0; i--) {
-            const block = this.generatedBlocks[i];
-            if (Array.isArray(block.routes) && block.routes.length > 0) {
-                return i;
-            }
+    private hasOpenRoutes(): boolean {
+        for (const cell of this.cells.values()) {
+            if (cell.routes.length > 0) return true;
         }
-        return -1;
+        return false;
     }
 
-    private shouldGenerate(): boolean {
-        return this.generatedBlocks.some(generated => generated.routes.length)
-    }
-
-    private isBlockFilled(position: number): boolean {
-        return this.generatedBlocks.some(generated => generated.block.position === position);
-    }
-    private isPlaceable(block: Block, prevBlockPosition: number | null): boolean {
-        const routes = getBlockRoutes(block, prevBlockPosition, this.grid)
-        if (routes.some(route => this.generatedBlocks.find(generated => generated.block.position === route) !== undefined)) {
-            return false;
+    private findLastBlockWithOpenRoute(): GeneratedBlock | undefined {
+        let result: GeneratedBlock | undefined;
+        for (const cell of this.cells.values()) {
+            if (cell.routes.length > 0) result = cell;
         }
-        return true;
-    }
-    private isCollisionBlockPlaceable(block: Block, collisionBlocks: Block[]): boolean {
-        const routes = getBlockRoutes(block, null, this.grid).filter(route => collisionBlocks.every(block => block.position !== route))
-        if (routes.some(route => this.generatedBlocks.find(generated => generated.block.position === route) !== undefined)) {
-            return false;
-        }
-        return true;
+        return result;
     }
 
-    private findCollision(
-        newBlock: Block,
-        newRoutes: number[]
-    ): { blocks: Block[], collision: number }[] | null {
+    // ---- Final output ----
 
-        const collisions: { blocks: Block[], collision: number }[] = [];
+    private toLevel(): Level {
+        const initial: Record<number, Block> = {};
+        const winState: { position: number; rotate: BlockRotate }[] = [];
 
-        for (const route of newRoutes) {
-            const collidedBlocks: Block[] = [];
-
-            for (const g of this.generatedBlocks) {
-                if (g.routes.includes(route)) {
-                    collidedBlocks.push(g.block);
-                }
-            }
-
-            if (collidedBlocks.length > 0) {
-                collisions.push({
-                    blocks: [newBlock, ...collidedBlocks],
-                    collision: route
-                });
-            }
+        for (const { block } of this.cells.values()) {
+            winState.push({ position: block.position, rotate: block.rotate });
+            initial[block.position] = { ...block, rotate: getRandomRotate() };
         }
 
-        return collisions.length ? collisions : null;
+        return { initial, winState };
     }
-
-    private removeRoutesFromAll(routes: number[]) {
-        if (!routes || routes.length === 0) return;
-        const toRemove = new Set(routes);
-        this.generatedBlocks = this.generatedBlocks.map(g => ({
-            ...g,
-            routes: g.routes.filter(r => !toRemove.has(r))
-        }));
-        for (const r of routes) {
-            const still = this.generatedBlocks.filter(g => g.routes.includes(r));
-            if (still.length > 0) {
-                console.error('Route not removed after removeRoutesFromAll:', r, 'remaining blocks:', still);
-            }
-        }
-    }
-
-
-    private generateCollisionBlock(collisionPosition: number, blocks: Block[]): Block | undefined {
-        if (this.isBlockFilled(collisionPosition)) return;
-        let blockType: BlockType | null = null;
-        let blockRotate: BlockRotate | null = null;
-        let isPlaceable: boolean = false;
-        let i = 0;
-        while (!isPlaceable) {
-            if (i >= 600) {
-                console.log("IT IS COUSING INFINIT LOOP - GENERATE COLL BLOCK")
-                break;
-            }
-            i++;
-
-            blockType = getRandomBlockType();
-            const firstBlockAvailableRoutes = checkForRules({
-                position: collisionPosition,
-                type: blockType,
-                previousBlockDetails: {
-                    position: blocks[0].position,
-                    rotate: blocks[0].rotate,
-                    type: blocks[0].type
-                }
-
-            });
-            const secondBlockAvailableRoutes = checkForRules({
-                position: collisionPosition,
-                type: blockType,
-                previousBlockDetails: {
-                    position: blocks[1].position,
-                    rotate: blocks[1].rotate,
-                    type: blocks[1].type
-                }
-            })
-
-            blockRotate = getRotate(mergeCollisionArrays(
-                firstBlockAvailableRoutes,
-                secondBlockAvailableRoutes
-            ))
-
-
-            if (typeof blockRotate === "number") {
-                isPlaceable = this.isCollisionBlockPlaceable({
-                    position: collisionPosition,
-                    rotate: blockRotate,
-                    type: blockType,
-                }, blocks)
-            }
-        }
-
-        if (blockType === null || blockRotate === null) return;
-
-        return {
-            type: blockType,
-            rotate: blockRotate,
-            position: collisionPosition
-        }
-    }
-
-    public generate() {
-        while (this.getAvailablePositions().length > 15) {
-            this.generateFirstBlock();
-
-            while (this.shouldGenerate()) {
-                const newBlock = this.generateNewBlock();
-                if (!newBlock) break;
-
-                const lastActiveBlockIndex = this.getLastActiveBlockIndex();
-
-                type Process = { block: Block, previousBlocks: Block[] }
-
-                const pendingBlocks: Process[] = [{
-                    block: newBlock,
-                    previousBlocks: [this.generatedBlocks[lastActiveBlockIndex].block]
-                }];
-                const routesToRemove = new Set<number>()
-                const blocksToAdd: Process[] = [];
-
-                while (pendingBlocks.length > 0) {
-                    const process = pendingBlocks.shift()!;
-                    const processBlockRoutes = getBlockRoutes(process.block, null, this.grid).filter(route => process.previousBlocks.every(block => route !== block.position));
-                    const collisions = this.findCollision(process.block, processBlockRoutes);
-                    blocksToAdd.push(process);
-
-                    if (!collisions || collisions.length === 0) continue;
-
-                    for (const collision of collisions) {
-                        const collisionBlock = this.generateCollisionBlock(collision.collision, collision.blocks);
-                        if (!collisionBlock) break;
-
-                        pendingBlocks.push({
-                            block: collisionBlock,
-                            previousBlocks: collision.blocks
-                        })
-
-                        routesToRemove.add(collisionBlock.position);
-                    }
-                }
-
-                for (const blockToAdd of blocksToAdd) {
-                    this.generatedBlocks.push({
-                        block: blockToAdd.block,
-                        routes: getBlockRoutes(blockToAdd.block, null, this.grid).filter(route => blockToAdd.previousBlocks.every(block => route !== block.position))
-                    })
-                }
-                this.removeRoutesFromAll(blocksToAdd.map(blockToAdd => blockToAdd.block.position));
-            }
-        }
-    }
-
-    public getBlocks() {
-        const blocks: Record<number, Block> = {};
-        this.generatedBlocks.forEach(generated => {
-            blocks[generated.block.position] = {
-                ...generated.block,
-                rotate: getRandomRotate()
-            }
-
-        })
-        return blocks
-    }
-
-    public getWinState() {
-        const winState: {
-            position: number;
-            rotate: BlockRotate
-        }[] = [];
-
-        this.generatedBlocks.forEach(generated => {
-            winState.push({
-                position: generated.block.position,
-                rotate: generated.block.rotate
-            });
-        })
-
-        return winState;
-    }
-
 }
-
-
