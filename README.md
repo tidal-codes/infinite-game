@@ -17,57 +17,120 @@ If you are developing a production application, we recommend updating the config
 
 ```js
 export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+  # Infinite Game
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+  A small, replayable rotation puzzle built with React, TypeScript, and Vite. Rotate the pieces on a 6x6 board until every piece matches the generated target state, then move on to a new randomly generated level.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+  ![Infinite Game gameplay screenshot](./public/screenshot.png)
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+  > Add one screenshot at `public/screenshot.png` to replace this placeholder.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+  ## Features
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+  - Randomly generated puzzle levels with rule-aware block placement
+  - 6x6 interactive game board
+  - Four piece types: `C`, `I`, `J`, and `V`
+  - Click-to-rotate controls with rotation-aware win validation
+  - Replay the current level or generate a new level
+  - Animated block entrance, rotations, win state, bubble effect, and action buttons
+  - Sound effects for piece rotation and successful completion
+  - Responsive layout for desktop and mobile screens
+  - TypeScript types and ESLint configuration for maintainable code
+
+  ## How to Play
+
+  1. Click any colored piece to rotate it clockwise.
+  2. Continue rotating pieces until the board matches its target configuration.
+  3. When the puzzle is solved, use **Replay** to try the same level again or **New Level** to generate another puzzle.
+
+  The straight `I` piece is validated by its axis, so both visually equivalent horizontal or vertical rotations count as a match.
+
+  ## Tech Stack
+
+  - [React 19](https://react.dev/) for the user interface
+  - [TypeScript](https://www.typescriptlang.org/) for static typing
+  - [Vite](https://vite.dev/) for development and production builds
+  - [Motion](https://motion.dev/) for UI and gameplay animation
+  - [Tailwind CSS](https://tailwindcss.com/) for utility-first styling
+  - Native browser audio for sound effects
+
+  ## Getting Started
+
+  ### Prerequisites
+
+  - Node.js 18 or newer
+  - pnpm
+
+  ### Installation
+
+  ```bash
+  git clone <repository-url>
+  cd infinite-game
+  pnpm install
+  ```
+
+  ### Run the development server
+
+  ```bash
+  pnpm dev
+  ```
+
+  Vite will print the local URL in the terminal, usually `http://localhost:5173`.
+
+  ## Available Scripts
+
+  | Command | Description |
+  | --- | --- |
+  | `pnpm dev` | Start the Vite development server with hot reload |
+  | `pnpm build` | Type-check and create a production build |
+  | `pnpm lint` | Run ESLint across the project |
+  | `pnpm preview` | Preview the production build locally |
+
+  ## Project Structure
+
+  ```text
+  src/
+  ├── @types/                  # Shared TypeScript types
+  ├── assets/shapes.tsx        # SVG definitions for puzzle pieces
+  ├── components/
+  │   ├── Board.tsx             # 6x6 board renderer
+  │   ├── Block.tsx             # Interactive rotating piece
+  │   ├── Bubble.tsx            # Completion particle animation
+  │   ├── GameStateProvider.tsx # Shared win state context
+  │   └── GameActionButtonsSection.tsx
+  ├── data/levels.ts            # Level data types and stored level definitions
+  ├── hooks/
+  │   ├── useBoard.ts           # Board state, rotation, and win validation
+  │   └── useSfx.ts             # Sound effect playback
+  └── utils/
+      ├── generateLevel.ts      # Random level generation
+      ├── rules.ts              # Shape and placement rules
+      └── colors.ts             # Harmonized block colors
+  public/sounds/                # Bubble and rotation sound effects
+  ```
+
+  ## Level Generation
+
+  `LevelGenerator` creates a new board by selecting valid positions, block types, and rotations according to the geometry and adjacency rules in `src/utils/rules.ts`. The generator keeps placements inside the 6x6 grid, respects edge and corner constraints, and produces a target rotation state used by the board validator.
+
+  ## Audio
+
+  Sound effects are stored in `public/sounds/` and loaded through `useSfx`:
+
+  - `pop.wav` plays when a block is rotated.
+  - `bubble.wav` plays during the completion effect.
+
+  Browsers may block audio until the user interacts with the page. The game handles rejected audio playback without interrupting gameplay.
+
+  ## Production Build
+
+  Create and locally preview an optimized build with:
+
+  ```bash
+  pnpm build
+  pnpm preview
+  ```
+
+  ## License
+
+  No license has been specified for this project yet.
